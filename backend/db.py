@@ -11,6 +11,7 @@ DEFAULT_SETTINGS = {
     "gxx_path": "",
     "compile_opt": "-O2",
     "theme": "light",
+    "lang": "zh",
     "blind_mode_default": "1",
     "gemini_api_key": "",
     "gemini_model": "gemini-2.5-flash",

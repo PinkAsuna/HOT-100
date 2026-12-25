@@ -21,36 +21,36 @@
         <div class="nav-pill" id="nav-pill"></div>
         <button class="nav-item active" data-view="arena">
           <span class="nav-icon">◎</span>
-          <span class="nav-label">盲抽实战</span>
+          <span class="nav-label" data-i18n="nav_arena">盲抽实战</span>
           <span class="nav-badge" id="badge-arena" style="display:none"></span>
         </button>
         <button class="nav-item" data-view="workspace">
           <span class="nav-icon">⌨</span>
-          <span class="nav-label">做题工作台</span>
+          <span class="nav-label" data-i18n="nav_workspace">做题工作台</span>
           <span class="nav-dot" id="ws-timer-dot" style="display:none"></span>
         </button>
         <button class="nav-item" data-view="flashcards">
           <span class="nav-icon">⧉</span>
-          <span class="nav-label">背题翻牌</span>
+          <span class="nav-label" data-i18n="nav_flashcards">背题翻牌</span>
         </button>
         <button class="nav-item" data-view="bank">
           <span class="nav-icon">☰</span>
-          <span class="nav-label">题库总览</span>
+          <span class="nav-label" data-i18n="nav_bank">题库总览</span>
           <span class="nav-count" id="nav-bank-count">102</span>
         </button>
         <button class="nav-item" data-view="calendar">
           <span class="nav-icon">▦</span>
-          <span class="nav-label">打卡与溯源</span>
+          <span class="nav-label" data-i18n="nav_calendar">打卡与溯源</span>
         </button>
         <button class="nav-item" data-view="studio">
           <span class="nav-icon">✦</span>
-          <span class="nav-label">综合与自建</span>
+          <span class="nav-label" data-i18n="nav_studio">综合与自建</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
         <div class="blind-toggle-card" id="global-blind-card" title="隐藏题号、难度与分类标签">
-          <span class="blind-title">盲刷隐藏</span>
+          <span class="blind-title" data-i18n="blind_mode">盲刷隐藏</span>
           <label class="switch">
             <input type="checkbox" id="global-blind-switch" checked />
             <span class="slider"></span>
@@ -60,25 +60,26 @@
         <div class="sidebar-stats-mini">
           <div class="mini-stat">
             <span class="mini-val" id="sb-today-solved">0</span>
-            <span class="mini-lbl">今日</span>
+            <span class="mini-lbl" data-i18n="stat_today">今日</span>
           </div>
           <div class="mini-divider"></div>
           <div class="mini-stat">
             <span class="mini-val" id="sb-streak">0</span>
-            <span class="mini-lbl">连续</span>
+            <span class="mini-lbl" data-i18n="stat_streak">连续</span>
           </div>
           <div class="mini-divider"></div>
           <div class="mini-stat">
             <span class="mini-val" id="sb-hot-solved">0/100</span>
-            <span class="mini-lbl">进度</span>
+            <span class="mini-lbl" data-i18n="stat_progress">进度</span>
           </div>
         </div>
 
         <div class="sidebar-actions">
           <div class="compiler-pill" id="compiler-pill" title="本地 C++17 编译器">
             <span class="status-dot"></span>
-            <span class="compiler-text">g++ 检测中</span>
+            <span class="compiler-text">g++</span>
           </div>
+          <button class="icon-btn" id="btn-lang" title="中 / EN" style="font-size:11.5px;font-weight:800">EN</button>
           <button class="icon-btn" id="btn-theme" title="切换深浅主题">☀</button>
           <button class="icon-btn" id="btn-settings" title="设置">⚙</button>
         </div>
@@ -93,6 +94,7 @@
   <div id="modal-root" class="modal-backdrop hidden"></div>
   <div id="toast-root" class="toast-stack"></div>
 
+  <script src="/i18n.js"></script>
   <script src="/editor.js"></script>
   <script src="/views.js"></script>
   <script src="/app.js"></script>

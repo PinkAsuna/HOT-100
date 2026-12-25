@@ -13,6 +13,7 @@
     compiler: { available: false, version: '' },
     problems: [],
     blindMode: true,
+    lang: 'zh',
     activeView: 'arena',
     contest: {
       drawn: [],
@@ -179,6 +180,16 @@
   }
 
   function syncSidebarMeta() {
+    const t = window.I18N.t;
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    const langBtn = document.getElementById('btn-lang');
+    if (langBtn) {
+      langBtn.textContent = S.lang === 'zh' ? 'EN' : '中';
+      langBtn.title = t('btn_lang');
+    }
+
     document.getElementById('sb-today-solved').textContent = S.stats.today_solved || 0;
     document.getElementById('sb-streak').textContent = S.stats.current_streak || 0;
     document.getElementById('sb-hot-solved').textContent = `${S.stats.hot100_solved || 0}/${S.stats.hot100_total || 100}`;
@@ -197,7 +208,7 @@
 
     const compPill = document.getElementById('compiler-pill');
     compPill.className = `compiler-pill ${S.compiler.available ? 'ok' : 'err'}`;
-    compPill.querySelector('.compiler-text').textContent = S.compiler.available ? 'g++ 就绪' : '未配置 g++';
+    compPill.querySelector('.compiler-text').textContent = S.compiler.available ? t('gxx_ready') : t('gxx_missing');
     compPill.title = S.compiler.version || '';
 
     const blindCard = document.getElementById('global-blind-card');
@@ -240,8 +251,9 @@
     S.compiler = boot.compiler;
     S.problems = plist.problems;
 
-    // apply persisted theme
+    // apply persisted theme & language
     const theme = S.settings.theme || 'light';
+    S.lang = S.settings.lang === 'en' ? 'en' : 'zh';
     document.documentElement.setAttribute('data-theme', theme);
     document.getElementById('btn-theme').textContent = theme === 'dark' ? '☾' : '☀';
 
@@ -1087,40 +1099,50 @@
 
   function openSettingsModal() {
     const st = S.settings || {};
+    const t = window.I18N.t;
     const body = `
       <div class="form-field">
-        <label>本地 g++ 路径（留空则自动探测 MSYS2 / PATH）</label>
-        <input class="input" id="set-gxx" placeholder="例如 D:\\msys64\\ucrt64\\bin\\g++.exe" value="${escapeHtml(st.gxx_path || '')}" />
-        <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px">当前状态：${escapeHtml(S.compiler.version || '')}</div>
+        <label>${t('set_lang')}</label>
+        <select class="select" id="set-lang">
+          <option value="zh" ${S.lang === 'zh' ? 'selected' : ''}>简体中文</option>
+          <option value="en" ${S.lang === 'en' ? 'selected' : ''}>English</option>
+        </select>
       </div>
       <div class="form-field">
-        <label>C++17 编译优化级别</label>
+        <label>${t('set_gxx')}</label>
+        <input class="input" id="set-gxx" placeholder="D:\\msys64\\ucrt64\\bin\\g++.exe" value="${escapeHtml(st.gxx_path || '')}" />
+        <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px">${escapeHtml(S.compiler.version || '')}</div>
+      </div>
+      <div class="form-field">
+        <label>${t('set_opt')}</label>
         <select class="select" id="set-opt">
-          <option value="-O0" ${st.compile_opt === '-O0' ? 'selected' : ''}>-O0（极速编译 ~0.6s，日常手感首选）</option>
-          <option value="-O2" ${st.compile_opt === '-O2' ? 'selected' : ''}>-O2（与大厂 OJ 一致，运行最快）</option>
+          <option value="-O0" ${st.compile_opt === '-O0' ? 'selected' : ''}>${t('set_opt_o0')}</option>
+          <option value="-O2" ${st.compile_opt === '-O2' ? 'selected' : ''}>${t('set_opt_o2')}</option>
         </select>
       </div>
       <hr style="border:none;border-top:1px solid var(--border-subtle);margin:18px 0" />
       <div class="form-field">
-        <label>Gemini API Key（选填，仅保存在本地 SQLite，用于 AI 综合出题）</label>
+        <label>${t('set_key')}</label>
         <input class="input" type="password" id="set-gemini-key" placeholder="AIza..." value="${escapeHtml(st.gemini_api_key || '')}" />
       </div>
       <div class="form-field">
-        <label>Gemini 模型名称</label>
+        <label>${t('set_model')}</label>
         <input class="input" id="set-gemini-model" value="${escapeHtml(st.gemini_model || 'gemini-2.5-flash')}" />
       </div>
     `;
     const foot = `
-      <button class="btn" id="set-cancel">取消</button>
-      <button class="btn btn-primary" id="set-save">💾 保存设置</button>
+      <button class="btn" id="set-cancel">${t('btn_cancel')}</button>
+      <button class="btn btn-primary" id="set-save">${t('btn_save')}</button>
     `;
-    openModal('⚙️ 工作台设置', body, foot);
+    openModal(t('set_title'), body, foot);
     document.getElementById('set-cancel').onclick = closeModal;
     document.getElementById('set-save').onclick = async () => {
       try {
+        const nextLang = document.getElementById('set-lang').value;
         const res = await api('/api/settings', {
           method: 'POST',
           body: JSON.stringify({
+            lang: nextLang,
             gxx_path: document.getElementById('set-gxx').value.trim(),
             compile_opt: document.getElementById('set-opt').value,
             gemini_api_key: document.getElementById('set-gemini-key').value.trim(),
@@ -1128,12 +1150,13 @@
           }),
         });
         S.settings = res.settings;
+        S.lang = res.settings.lang === 'en' ? 'en' : 'zh';
         S.settings.has_gemini_key = Boolean((res.settings.gemini_api_key || '').trim());
         S.compiler = res.compiler;
         syncSidebarMeta();
         closeModal();
         renderActiveView();
-        toast('✅ 设置已保存', 'ok');
+        toast(window.I18N.t('toast_saved'), 'ok');
       } catch (e) { toast(e.message, 'err'); }
     };
   }
@@ -1149,6 +1172,15 @@
       syncSidebarMeta();
       renderActiveView();
       toast(S.blindMode ? '已开启盲刷隐藏' : '已显示完整标签');
+    };
+
+    document.getElementById('btn-lang').onclick = async () => {
+      S.lang = S.lang === 'zh' ? 'en' : 'zh';
+      S.settings.lang = S.lang;
+      syncSidebarMeta();
+      renderActiveView();
+      toast(window.I18N.t('toast_lang'));
+      api('/api/settings', { method: 'POST', body: JSON.stringify({ lang: S.lang }) }).catch(() => {});
     };
 
     document.getElementById('btn-theme').onclick = async () => {
