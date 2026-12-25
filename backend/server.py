@@ -2,7 +2,7 @@ import os
 import random
 import time
 from datetime import date
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, Response, jsonify, request, send_from_directory
 
 from backend.db import (
     BASE_DIR,
@@ -33,11 +33,31 @@ def create_app():
 
     app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path="")
     app.config["LAST_HEARTBEAT"] = time.time()
+    app.config["ACTIVE_CLIENTS"] = 0
 
     @app.route("/api/heartbeat", methods=["POST"])
     def api_heartbeat():
         app.config["LAST_HEARTBEAT"] = time.time()
         return jsonify({"ok": True})
+
+    @app.route("/api/stream")
+    def api_stream():
+        def gen():
+            app.config["ACTIVE_CLIENTS"] = app.config.get("ACTIVE_CLIENTS", 0) + 1
+            app.config["LAST_HEARTBEAT"] = time.time()
+            try:
+                yield ": connected\n\n"
+                while True:
+                    time.sleep(2.0)
+                    app.config["LAST_HEARTBEAT"] = time.time()
+                    yield ": ping\n\n"
+            except (GeneratorExit, BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                pass
+            finally:
+                app.config["ACTIVE_CLIENTS"] = max(0, app.config.get("ACTIVE_CLIENTS", 1) - 1)
+                app.config["LAST_HEARTBEAT"] = time.time()
+
+        return Response(gen(), mimetype="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @app.route("/")
     def index():

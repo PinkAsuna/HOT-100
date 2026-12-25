@@ -119,24 +119,31 @@ def launch_native_app_window(url: str, srv, flask_app):
         "--disable-features=msEdgeWelcomePage,msEdgeSidebarV2,EdgeCollections,msEdgeDiscover,Translate,msEdgeSuperDragDropSupported,msEdgeSuperDragDropSupportedChina,msEdgeSuperDragDefaultEnabledChina",
         "--proxy-bypass-list=127.0.0.1;localhost;<local>",
     ]
-    t_launch = time.time()
     proc = subprocess.Popen(cmd)
     if srv is None:
         # Reused existing server instance; no need to keep this second helper process alive
         return
 
     try:
-        proc.wait()
-        # Only if Edge handed off immediately (<3s), wait until frontend heartbeat stops (10s)
-        if time.time() - t_launch < 3.0:
-            flask_app.config["LAST_HEARTBEAT"] = time.time()
-            while time.time() - flask_app.config.get("LAST_HEARTBEAT", 0) < 10.0:
-                time.sleep(1.5)
+        # Give browser up to 12s to open and connect SSE lifecycle stream
+        flask_app.config["LAST_HEARTBEAT"] = time.time()
+        start_t = time.time()
+        while True:
+            time.sleep(1.0)
+            active = flask_app.config.get("ACTIVE_CLIENTS", 0)
+            idle = time.time() - flask_app.config.get("LAST_HEARTBEAT", start_t)
+            proc_alive = (proc.poll() is None)
+            # Keep backend alive while browser process is running OR any window SSE is connected.
+            # Grace period (7s after last disconnect, 12s at initial boot) survives F5 reloads cleanly.
+            if active > 0:
+                continue
+            if proc_alive and (time.time() - start_t < 15.0 or idle < 15.0):
+                continue
+            if idle < 7.0:
+                continue
+            break
     finally:
-        try:
-            srv.shutdown()
-        except Exception:
-            pass
+        os._exit(0)
 
 
 def main():

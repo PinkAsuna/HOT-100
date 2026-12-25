@@ -1234,10 +1234,21 @@
     }
   }
 
+  function connectLifecycleStream() {
+    try {
+      const es = new EventSource('/api/stream');
+      es.onerror = () => {
+        // Browser auto-reconnects if server is temporarily reloading
+      };
+      window.addEventListener('beforeunload', () => { try { es.close(); } catch (_) {} });
+    } catch (_) {}
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     boot();
+    connectLifecycleStream();
     setInterval(() => {
       fetch('/api/heartbeat', { method: 'POST' }).catch(() => {});
-    }, 4000);
+    }, 10000);
   });
 })();
