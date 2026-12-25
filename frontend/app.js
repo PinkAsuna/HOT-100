@@ -512,11 +512,13 @@
       };
     });
 
-    // Timer controls
+    // Timer controls (pure in-place toggle — never touches left pane, editor, or console!)
     const tToggle = root.querySelector('#btn-timer-toggle');
     if (tToggle) tToggle.onclick = () => {
       if (S.ws.timerRunning) stopTimer(); else startTimer();
-      renderActiveView();
+      const box = document.getElementById('ws-timer-box');
+      if (box) box.classList.toggle('running', S.ws.timerRunning);
+      tToggle.textContent = S.ws.timerRunning ? '⏸' : '▶';
     };
     const tReset = root.querySelector('#btn-timer-reset');
     if (tReset) tReset.onclick = () => {
@@ -539,61 +541,16 @@
       switchView('flashcards');
     };
 
-    // Left tabs
+    // Left tabs -> ONLY updates left pane (NEVER touches right editor or bottom console!)
     root.querySelectorAll('[data-ws-ltab]').forEach(btn => {
-      btn.onclick = () => { S.ws.leftTab = btn.dataset.wsLtab; renderActiveView(); };
-    });
-
-    const peek = root.querySelector('#btn-ws-peek-meta');
-    if (peek) peek.onclick = () => { S.ws.forceRevealMeta = true; renderActiveView(); };
-
-    // Sample fill & copy
-    root.querySelectorAll('[data-fill-sample]').forEach(btn => {
       btn.onclick = () => {
-        const sc = (S.ws.problem.sample_cases || [])[Number(btn.dataset.fillSample)];
-        if (!sc) return;
-        S.ws.customInput = sc.input || '';
-        S.ws.consoleTab = 'custom';
-        renderActiveView();
-        toast('已填入样例输入，按 Ctrl+Enter 运行自测', 'ok');
-      };
-    });
-    root.querySelectorAll('[data-copy-sample]').forEach(btn => {
-      btn.onclick = () => {
-        const sc = (S.ws.problem.sample_cases || [])[Number(btn.dataset.copySample)];
-        if (sc) { navigator.clipboard.writeText(sc.input || ''); toast('已复制样例输入', 'ok'); }
+        if (S.ws.leftTab === btn.dataset.wsLtab) return;
+        S.ws.leftTab = btn.dataset.wsLtab;
+        updateWorkspaceLeftPane(true);
       };
     });
 
-    // Solution reveal accordions
-    root.querySelectorAll('[data-toggle-reveal]').forEach(btn => {
-      btn.onclick = () => {
-        const k = btn.dataset.toggleReveal;
-        S.ws.revealed[k] = !S.ws.revealed[k];
-        btn.closest('.reveal-card').classList.toggle('open', S.ws.revealed[k]);
-      };
-    });
-
-    const btnCopySol = root.querySelector('#btn-copy-sol');
-    if (btnCopySol) btnCopySol.onclick = () => {
-      navigator.clipboard.writeText(S.ws.problem.solution_code || '');
-      toast('已复制完整 ACM 参考代码', 'ok');
-    };
-    const btnLoadSol = root.querySelector('#btn-load-sol');
-    if (btnLoadSol) btnLoadSol.onclick = () => {
-      S.ws.code = S.ws.problem.solution_code || '';
-      if (S.ws.editor) S.ws.editor.setValue(S.ws.code, true);
-      toast('已载入参考代码，可直接点「提交判题」验证！', 'ok');
-    };
-
-    // Inspect submission in workspace history
-    root.querySelectorAll('[data-inspect-sub-ws]').forEach(el => {
-      el.onclick = () => {
-        const sid = Number(el.dataset.inspectSubWs);
-        const sub = (S.ws.problem.submissions || []).find(s => s.id === sid);
-        if (sub) openSubmissionModal(sub, S.ws.problem);
-      };
-    });
+    bindWorkspaceLeftBodyEvents(root);
 
     // Snippets & font
     root.querySelectorAll('[data-snippet]').forEach(btn => {
@@ -619,19 +576,22 @@
       if (S.ws.editor) S.ws.editor.setFontSize(S.ws.fontSize);
     };
 
-    // Console controls
+    // Console controls -> ONLY updates bottom-right console (NEVER touches left pane or editor!)
     root.querySelectorAll('[data-ws-ctab]').forEach(btn => {
-      btn.onclick = () => { S.ws.consoleTab = btn.dataset.wsCtab; renderActiveView(); };
+      btn.onclick = () => {
+        if (S.ws.consoleTab === btn.dataset.wsCtab) return;
+        S.ws.consoleTab = btn.dataset.wsCtab;
+        updateWorkspaceConsolePane(true);
+      };
     });
     const expBtn = root.querySelector('#btn-console-expand');
     if (expBtn) expBtn.onclick = () => {
       S.ws.consoleExpanded = !S.ws.consoleExpanded;
       const con = document.getElementById('ws-console');
       if (con) con.classList.toggle('expanded', S.ws.consoleExpanded);
-      expBtn.textContent = S.ws.consoleExpanded ? '收起' : '展开';
+      expBtn.textContent = S.ws.consoleExpanded ? window.I18N.t('btn_collapse') : window.I18N.t('btn_expand');
     };
-    const stdinEl = root.querySelector('#ws-custom-stdin');
-    if (stdinEl) stdinEl.oninput = () => { S.ws.customInput = stdinEl.value; };
+    bindWorkspaceConsoleBodyEvents(root);
 
     const runBtn = root.querySelector('#btn-run-custom');
     if (runBtn) runBtn.onclick = () => runCustomCode();
@@ -664,6 +624,112 @@
     }
   }
 
+  function bindWorkspaceLeftBodyEvents(container) {
+    if (!container) return;
+    const peek = container.querySelector('#btn-ws-peek-meta');
+    if (peek) peek.onclick = () => {
+      S.ws.forceRevealMeta = true;
+      const titleEl = document.getElementById('ws-title-text');
+      if (titleEl && S.ws.problem) {
+        const txt = Views.displayTitle(S.ws.problem, false);
+        titleEl.textContent = txt;
+        titleEl.title = txt;
+      }
+      updateWorkspaceLeftPane(false);
+    };
+
+    container.querySelectorAll('[data-fill-sample]').forEach(btn => {
+      btn.onclick = () => {
+        const sc = (S.ws.problem.sample_cases || [])[Number(btn.dataset.fillSample)];
+        if (!sc) return;
+        S.ws.customInput = sc.input || '';
+        S.ws.consoleTab = 'custom';
+        updateWorkspaceConsolePane(true);
+        toast('已填入样例输入', 'ok');
+      };
+    });
+    container.querySelectorAll('[data-copy-sample]').forEach(btn => {
+      btn.onclick = () => {
+        const sc = (S.ws.problem.sample_cases || [])[Number(btn.dataset.copySample)];
+        if (sc) { navigator.clipboard.writeText(sc.input || ''); toast(window.I18N.t('toast_copied'), 'ok'); }
+      };
+    });
+    container.querySelectorAll('[data-toggle-reveal]').forEach(btn => {
+      btn.onclick = () => {
+        const k = btn.dataset.toggleReveal;
+        S.ws.revealed[k] = !S.ws.revealed[k];
+        btn.closest('.reveal-card').classList.toggle('open', S.ws.revealed[k]);
+      };
+    });
+    const btnCopySol = container.querySelector('#btn-copy-sol');
+    if (btnCopySol) btnCopySol.onclick = () => {
+      navigator.clipboard.writeText(S.ws.problem.solution_code || '');
+      toast(window.I18N.t('toast_copied'), 'ok');
+    };
+    const btnLoadSol = container.querySelector('#btn-load-sol');
+    if (btnLoadSol) btnLoadSol.onclick = () => {
+      S.ws.code = S.ws.problem.solution_code || '';
+      if (S.ws.editor) S.ws.editor.setValue(S.ws.code, true);
+      toast('已载入编辑器', 'ok');
+    };
+    container.querySelectorAll('[data-inspect-sub-ws]').forEach(el => {
+      el.onclick = () => {
+        const sid = Number(el.dataset.inspectSubWs);
+        const sub = (S.ws.problem.submissions || []).find(s => s.id === sid);
+        if (sub) openSubmissionModal(sub, S.ws.problem);
+      };
+    });
+  }
+
+  function bindWorkspaceConsoleBodyEvents(container) {
+    if (!container) return;
+    const stdinEl = container.querySelector('#ws-custom-stdin');
+    if (stdinEl) stdinEl.oninput = () => { S.ws.customInput = stdinEl.value; };
+  }
+
+  function updateWorkspaceLeftPane(animate = true) {
+    const body = document.getElementById('ws-left-body');
+    if (!body) return;
+    document.querySelectorAll('[data-ws-ltab]').forEach(b => {
+      b.classList.toggle('active', b.dataset.wsLtab === S.ws.leftTab);
+    });
+    const histBtn = document.getElementById('ws-tab-history-btn');
+    if (histBtn && S.ws.problem) {
+      histBtn.textContent = `${window.I18N.t('ws_tab_hist')} (${(S.ws.problem.submissions || []).length})`;
+    }
+    body.innerHTML = Views.buildWorkspaceLeftHtml(S);
+    body.scrollTop = 0;
+    if (animate) {
+      body.classList.remove('pane-swap-in');
+      void body.offsetWidth;
+      body.classList.add('pane-swap-in');
+    }
+    bindWorkspaceLeftBodyEvents(body);
+  }
+
+  function updateWorkspaceConsolePane(animate = false) {
+    const body = document.getElementById('ws-console-body');
+    if (!body) return;
+    document.querySelectorAll('[data-ws-ctab]').forEach(b => {
+      const isAct = b.dataset.wsCtab === S.ws.consoleTab;
+      b.classList.toggle('btn-primary', isAct);
+      b.classList.toggle('btn-ghost', !isAct);
+    });
+    const busy = S.ws.running || S.ws.judging;
+    const runBtn = document.getElementById('btn-run-custom');
+    const subBtn = document.getElementById('btn-submit-judge');
+    if (runBtn) runBtn.disabled = busy;
+    if (subBtn) subBtn.disabled = busy;
+
+    body.innerHTML = Views.buildWorkspaceConsoleHtml(S);
+    if (animate) {
+      body.classList.remove('pane-swap-in');
+      void body.offsetWidth;
+      body.classList.add('pane-swap-in');
+    }
+    bindWorkspaceConsoleBodyEvents(body);
+  }
+
   async function persistDraft(notify = false) {
     if (!S.ws.problemId) return;
     try {
@@ -681,7 +747,7 @@
     if (S.ws.running || S.ws.judging) return;
     S.ws.running = true;
     S.ws.consoleTab = 'custom';
-    renderActiveView();
+    updateWorkspaceConsolePane(false);
     try {
       const res = await api('/api/run', {
         method: 'POST',
@@ -692,7 +758,7 @@
       S.ws.customResult = { verdict: 'CE', compile_error: e.message };
     } finally {
       S.ws.running = false;
-      renderActiveView();
+      updateWorkspaceConsolePane(false);
     }
   }
 
@@ -700,7 +766,7 @@
     if (S.ws.running || S.ws.judging || !S.ws.problemId) return;
     S.ws.judging = true;
     S.ws.consoleTab = 'judge';
-    renderActiveView();
+    updateWorkspaceConsolePane(false);
     try {
       const res = await api('/api/submit', {
         method: 'POST',
@@ -714,22 +780,37 @@
       S.ws.judgeResult = res;
       if (res.judge && res.judge.verdict === 'AC') {
         stopTimer();
+        const box = document.getElementById('ws-timer-box');
+        if (box) box.classList.remove('running');
+        const tBtn = document.getElementById('btn-timer-toggle');
+        if (tBtn) tBtn.textContent = '▶';
         launchConfetti();
-        toast(`🎉 Accepted！全部 ${res.judge.total_cases} 组用例通过（用时 ${Views.fmtSec(S.ws.timerSec)}）`, 'ok');
+        toast(`Accepted (${res.judge.passed_cases}/${res.judge.total_cases})`, 'ok');
       } else {
-        toast(`判题结果：${res.judge ? res.judge.verdict : '未通过'}`, 'err');
+        toast(`${res.judge ? res.judge.verdict : '未通过'}`, 'err');
       }
-      // Refresh problem submissions & global stats
       const [det] = await Promise.all([
         api(`/api/problems/${encodeURIComponent(S.ws.problemId)}`),
         refreshBootstrapAndProblems(),
       ]);
       S.ws.problem = det.problem;
+      // Update only history tab count (and left body if viewing history) + contest AC pill without touching editor!
+      const histBtn = document.getElementById('ws-tab-history-btn');
+      if (histBtn) histBtn.textContent = `${window.I18N.t('ws_tab_hist')} (${(S.ws.problem.submissions || []).length})`;
+      if (S.ws.leftTab === 'history') updateWorkspaceLeftPane(false);
+      document.querySelectorAll('[data-switch-contest]').forEach(btn => {
+        const item = S.contest.drawn[Number(btn.dataset.switchContest)];
+        const fresh = item && S.problems.find(x => x.id === item.id);
+        if (fresh && fresh.solved) {
+          btn.classList.add('done');
+          if (!btn.textContent.includes('✓')) btn.textContent = btn.textContent.trim() + ' ✓';
+        }
+      });
     } catch (e) {
       toast('提交判题出错：' + e.message, 'err');
     } finally {
       S.ws.judging = false;
-      renderActiveView();
+      updateWorkspaceConsolePane(false);
     }
   }
 

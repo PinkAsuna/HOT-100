@@ -248,36 +248,11 @@
   /* ==========================================================
      VIEW 2: WORKSPACE
      ========================================================== */
-  function renderWorkspace(root, S) {
+  function buildWorkspaceLeftHtml(S) {
     const p = S.ws.problem;
-    if (!p) {
-      root.innerHTML = `
-        <div class="view-page" style="text-align:center;padding-top:120px">
-          <div style="font-size:15px;font-weight:700;color:var(--text-secondary);margin-bottom:18px">${t('ws_empty')}</div>
-          <div style="display:flex;justify-content:center;gap:10px">
-            <button class="btn btn-primary" data-go-view="arena">${t('ws_go_arena')}</button>
-            <button class="btn" data-go-view="bank">${t('ws_go_bank')}</button>
-          </div>
-        </div>
-      `;
-      return;
-    }
-
+    if (!p) return '';
     const blind = S.blindMode && !S.ws.forceRevealMeta;
-    const letters = 'ABCDEFGHIJ';
-    const contestSwitcher = S.contest.drawn.length > 0 ? `
-      <div class="contest-switcher">
-        ${S.contest.drawn.map((item, idx) => {
-          const fresh = S.problems.find(x => x.id === item.id) || item;
-          const active = item.id === p.id;
-          return `<button class="cs-pill ${active ? 'active' : ''} ${fresh.solved ? 'done' : ''}" data-switch-contest="${idx}">
-            ${letters[idx] || idx + 1}${fresh.solved ? ' ✓' : ''}
-          </button>`;
-        }).join('')}
-      </div>
-    ` : '';
 
-    let leftBody = '';
     if (S.ws.leftTab === 'statement') {
       const samples = (p.sample_cases || []).map((sc, i) => `
         <div class="sample-card">
@@ -304,7 +279,7 @@
 
       const baseCnt = p.judge_cases_count || (p.sample_cases || []).length;
       const hasStress = p.source === 'hot100' || p.source === 'hybrid';
-      leftBody = `
+      return `
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;align-items:center">
           ${renderBadges(p, blind)}
           <span class="pill pill-muted">${t('ws_cases_meta', { base: baseCnt, stress: hasStress ? t('ws_stress_suffix') : '' })}</span>
@@ -328,9 +303,11 @@
         ` : ''}
         <div style="margin-top:16px">${samples}</div>
       `;
-    } else if (S.ws.leftTab === 'solution') {
+    }
+
+    if (S.ws.leftTab === 'solution') {
       const rev = S.ws.revealed;
-      leftBody = `
+      return `
         <div class="reveal-card ${rev.hint ? 'open' : ''}">
           <button class="reveal-head" data-toggle-reveal="hint">
             <span>${t('ws_hint')}</span>
@@ -377,25 +354,26 @@
           </div>
         ` : ''}
       `;
-    } else {
-      const subs = p.submissions || [];
-      leftBody = subs.length === 0 ? `
-        <div style="text-align:center;padding:56px 16px;color:var(--text-muted);font-size:13px">${t('ws_no_subs')}</div>
-      ` : subs.map(s => `
-        <div class="sub-item" data-inspect-sub-ws="${s.id}">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0">
-            <span class="verdict-pill v-${s.verdict}">${s.verdict}</span>
-            <div>
-              <div style="font-weight:700;font-size:13px">${s.passed_cases}/${s.total_cases} · ${s.max_time_ms}ms</div>
-              <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${s.submitted_at}${s.elapsed_sec ? ` · ${fmtSec(s.elapsed_sec)}` : ''}</div>
-            </div>
-          </div>
-          <span class="btn btn-sm">${t('ws_code')}</span>
-        </div>
-      `).join('');
     }
 
-    let consoleBody = '';
+    const subs = p.submissions || [];
+    return subs.length === 0 ? `
+      <div style="text-align:center;padding:56px 16px;color:var(--text-muted);font-size:13px">${t('ws_no_subs')}</div>
+    ` : subs.map(s => `
+      <div class="sub-item" data-inspect-sub-ws="${s.id}">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0">
+          <span class="verdict-pill v-${s.verdict}">${s.verdict}</span>
+          <div>
+            <div style="font-weight:700;font-size:13px">${s.passed_cases}/${s.total_cases} · ${s.max_time_ms}ms</div>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${s.submitted_at}${s.elapsed_sec ? ` · ${fmtSec(s.elapsed_sec)}` : ''}</div>
+          </div>
+        </div>
+        <span class="btn btn-sm">${t('ws_code')}</span>
+      </div>
+    `).join('');
+  }
+
+  function buildWorkspaceConsoleHtml(S) {
     if (S.ws.consoleTab === 'custom') {
       const cr = S.ws.customResult;
       let outHtml = `<span style="color:var(--text-muted)">${t('run_hint')}</span>`;
@@ -429,7 +407,7 @@
           outHtml = `<div style="color:var(--text-secondary);font-weight:700;margin-bottom:6px">已运行 · ${cr.compile_ms}ms / ${cr.time_ms}ms</div>${escapeHtml(cr.stdout || '(empty)')}${cr.stderr ? `\n<span style="color:var(--amber)">[stderr]\n${escapeHtml(cr.stderr)}</span>` : ''}`;
         }
       }
-      consoleBody = `
+      return `
         <div class="custom-io-grid">
           <div class="custom-io-col">
             <div style="font-size:11.5px;color:var(--text-muted);font-weight:700">stdin</div>
@@ -441,73 +419,106 @@
           </div>
         </div>
       `;
-    } else {
-      const jr = S.ws.judgeResult;
-      if (S.ws.judging) {
-        consoleBody = `
-          <div class="judge-progress">
-            <div class="progress-track"><div class="progress-bar-indet"></div></div>
-            <div style="font-weight:650;font-size:13px;color:var(--text-secondary)">${t('judging_msg')}</div>
-          </div>
-        `;
-      } else if (!jr) {
-        consoleBody = `<div style="text-align:center;padding:34px;color:var(--text-muted);font-size:13px">${t('submit_hint')}</div>`;
-      } else {
-        const j = jr.judge || jr;
-        const verdictText = {
-          AC: 'Accepted',
-          WA: 'Wrong Answer',
-          CE: 'Compile Error',
-          TLE: 'Time Limit Exceeded',
-          RE: 'Runtime Error',
-        }[j.verdict] || j.verdict;
-
-        let detailBlock = '';
-        if (j.verdict === 'CE') {
-          detailBlock = `<div class="diff-box" style="color:var(--amber)">${escapeHtml(j.compile_error || '')}</div>`;
-        } else {
-          const pills = (j.cases || []).map((c, idx) => `
-            <span class="case-pill verdict-pill v-${c.verdict}" style="animation-delay:${idx * 45}ms">
-              ${c.is_stress ? t('stress_tag') : ''}#${c.index} ${c.verdict} ${c.time_ms}ms
-            </span>
-          `).join('');
-          const firstBad = (j.cases || []).find(c => c.verdict !== 'AC');
-          const badHtml = firstBad ? `
-            <div class="diff-box">
-              <div style="font-weight:750;margin-bottom:6px;color:var(--rose)">
-                ${firstBad.is_stress ? t('stress_fail') : t('case_fail')} #${firstBad.index} (${firstBad.verdict})
-              </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
-                <div><div style="color:var(--text-muted);font-size:11px">${t('lbl_input')}</div><pre class="sample-pre">${escapeHtml(firstBad.input || '')}</pre></div>
-                <div><div style="color:var(--green);font-size:11px">${t('lbl_expected')}</div><pre class="sample-pre">${escapeHtml(firstBad.expected || '')}</pre></div>
-                <div><div style="color:var(--rose);font-size:11px">${t('lbl_output')}</div><pre class="sample-pre">${escapeHtml(firstBad.actual || firstBad.stderr || '(empty)')}</pre></div>
-              </div>
-            </div>
-          ` : '';
-          detailBlock = `<div class="case-pills">${pills}</div>${badHtml}`;
-        }
-
-        consoleBody = `
-          <div class="judge-banner ${j.verdict}">
-            <div>
-              <div style="font-size:15px;font-weight:800">${verdictText}</div>
-              <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">
-                ${t('judge_summary', { p: j.passed_cases, t: j.total_cases, ms: j.max_time_ms || 0, sec: fmtSec(S.ws.timerSec) })}
-              </div>
-            </div>
-            <span class="verdict-pill v-${j.verdict}" style="font-size:12.5px">${j.verdict}</span>
-          </div>
-          ${detailBlock}
-        `;
-      }
     }
+
+    const jr = S.ws.judgeResult;
+    if (S.ws.judging) {
+      return `
+        <div class="judge-progress">
+          <div class="progress-track"><div class="progress-bar-indet"></div></div>
+          <div style="font-weight:650;font-size:13px;color:var(--text-secondary)">${t('judging_msg')}</div>
+        </div>
+      `;
+    }
+    if (!jr) {
+      return `<div style="text-align:center;padding:34px;color:var(--text-muted);font-size:13px">${t('submit_hint')}</div>`;
+    }
+    const j = jr.judge || jr;
+    const verdictText = {
+      AC: 'Accepted',
+      WA: 'Wrong Answer',
+      CE: 'Compile Error',
+      TLE: 'Time Limit Exceeded',
+      RE: 'Runtime Error',
+    }[j.verdict] || j.verdict;
+
+    let detailBlock = '';
+    if (j.verdict === 'CE') {
+      detailBlock = `<div class="diff-box" style="color:var(--amber)">${escapeHtml(j.compile_error || '')}</div>`;
+    } else {
+      const pills = (j.cases || []).map((c, idx) => `
+        <span class="case-pill verdict-pill v-${c.verdict}" style="animation-delay:${idx * 45}ms">
+          ${c.is_stress ? t('stress_tag') : ''}#${c.index} ${c.verdict} ${c.time_ms}ms
+        </span>
+      `).join('');
+      const firstBad = (j.cases || []).find(c => c.verdict !== 'AC');
+      const badHtml = firstBad ? `
+        <div class="diff-box">
+          <div style="font-weight:750;margin-bottom:6px;color:var(--rose)">
+            ${firstBad.is_stress ? t('stress_fail') : t('case_fail')} #${firstBad.index} (${firstBad.verdict})
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+            <div><div style="color:var(--text-muted);font-size:11px">${t('lbl_input')}</div><pre class="sample-pre">${escapeHtml(firstBad.input || '')}</pre></div>
+            <div><div style="color:var(--green);font-size:11px">${t('lbl_expected')}</div><pre class="sample-pre">${escapeHtml(firstBad.expected || '')}</pre></div>
+            <div><div style="color:var(--rose);font-size:11px">${t('lbl_output')}</div><pre class="sample-pre">${escapeHtml(firstBad.actual || firstBad.stderr || '(empty)')}</pre></div>
+          </div>
+        </div>
+      ` : '';
+      detailBlock = `<div class="case-pills">${pills}</div>${badHtml}`;
+    }
+
+    return `
+      <div class="judge-banner ${j.verdict}">
+        <div>
+          <div style="font-size:15px;font-weight:800">${verdictText}</div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">
+            ${t('judge_summary', { p: j.passed_cases, t: j.total_cases, ms: j.max_time_ms || 0, sec: fmtSec(S.ws.timerSec) })}
+          </div>
+        </div>
+        <span class="verdict-pill v-${j.verdict}" style="font-size:12.5px">${j.verdict}</span>
+      </div>
+      ${detailBlock}
+    `;
+  }
+
+  function renderWorkspace(root, S) {
+    const p = S.ws.problem;
+    if (!p) {
+      root.innerHTML = `
+        <div class="view-page" style="text-align:center;padding-top:120px">
+          <div style="font-size:15px;font-weight:700;color:var(--text-secondary);margin-bottom:18px">${t('ws_empty')}</div>
+          <div style="display:flex;justify-content:center;gap:10px">
+            <button class="btn btn-primary" data-go-view="arena">${t('ws_go_arena')}</button>
+            <button class="btn" data-go-view="bank">${t('ws_go_bank')}</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const blind = S.blindMode && !S.ws.forceRevealMeta;
+    const letters = 'ABCDEFGHIJ';
+    const contestSwitcher = S.contest.drawn.length > 0 ? `
+      <div class="contest-switcher">
+        ${S.contest.drawn.map((item, idx) => {
+          const fresh = S.problems.find(x => x.id === item.id) || item;
+          const active = item.id === p.id;
+          return `<button class="cs-pill ${active ? 'active' : ''} ${fresh.solved ? 'done' : ''}" data-switch-contest="${idx}">
+            ${letters[idx] || idx + 1}${fresh.solved ? ' ✓' : ''}
+          </button>`;
+        }).join('')}
+      </div>
+    ` : '';
+
+    const leftBody = buildWorkspaceLeftHtml(S);
+    const consoleBody = buildWorkspaceConsoleHtml(S);
 
     root.innerHTML = `
       <div class="view-page-full">
         <div class="ws-topbar">
           <div class="ws-left-group">
             ${contestSwitcher}
-            <div class="ws-title-text" title="${escapeHtml(displayTitle(p, blind))}">${escapeHtml(displayTitle(p, blind))}</div>
+            <div class="ws-title-text" id="ws-title-text" title="${escapeHtml(displayTitle(p, blind))}">${escapeHtml(displayTitle(p, blind))}</div>
           </div>
           <div class="ws-right-group">
             <div class="timer-box ${S.ws.timerRunning ? 'running' : ''}" id="ws-timer-box">
@@ -525,9 +536,9 @@
             <div class="tab-bar">
               <button class="tab-btn ${S.ws.leftTab === 'statement' ? 'active' : ''}" data-ws-ltab="statement">${t('ws_tab_stmt')}</button>
               <button class="tab-btn ${S.ws.leftTab === 'solution' ? 'active' : ''}" data-ws-ltab="solution">${t('ws_tab_sol')}</button>
-              <button class="tab-btn ${S.ws.leftTab === 'history' ? 'active' : ''}" data-ws-ltab="history">${t('ws_tab_hist')} (${(p.submissions || []).length})</button>
+              <button class="tab-btn ${S.ws.leftTab === 'history' ? 'active' : ''}" data-ws-ltab="history" id="ws-tab-history-btn">${t('ws_tab_hist')} (${(p.submissions || []).length})</button>
             </div>
-            <div class="pane-scroll pane-swap-in" id="ws-left-body">${leftBody}</div>
+            <div class="pane-scroll" id="ws-left-body">${leftBody}</div>
           </section>
 
           <div class="ws-resizer" id="ws-resizer"></div>
@@ -561,7 +572,7 @@
                   <button class="btn btn-sm btn-success" id="btn-submit-judge" ${S.ws.running || S.ws.judging ? 'disabled' : ''}>${t('btn_submit')}</button>
                 </div>
               </div>
-              <div class="console-body pane-swap-in" id="ws-console-body">${consoleBody}</div>
+              <div class="console-body" id="ws-console-body">${consoleBody}</div>
             </div>
           </section>
         </div>
@@ -1057,6 +1068,8 @@
   window.Views = {
     renderArena,
     renderWorkspace,
+    buildWorkspaceLeftHtml,
+    buildWorkspaceConsoleHtml,
     renderFlashcards,
     renderBank,
     renderCalendar,
