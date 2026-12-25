@@ -27,6 +27,19 @@ from backend.seed_loader import load_seed_problems
 FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
 
 
+def _compute_backend_sig():
+    parts = []
+    bdir = os.path.dirname(os.path.abspath(__file__))
+    for fn in sorted(os.listdir(bdir)):
+        if fn.endswith(".py"):
+            p = os.path.join(bdir, fn)
+            parts.append(f"{fn}:{int(os.path.getmtime(p))}")
+    return "|".join(parts)
+
+
+BACKEND_SIG = _compute_backend_sig()
+
+
 def create_app():
     init_db()
     load_seed_problems()
@@ -34,10 +47,16 @@ def create_app():
     app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path="")
     app.config["LAST_HEARTBEAT"] = time.time()
     app.config["ACTIVE_CLIENTS"] = 0
+    app.config["SHUTDOWN_REQUESTED"] = False
 
     @app.route("/api/heartbeat", methods=["POST"])
     def api_heartbeat():
         app.config["LAST_HEARTBEAT"] = time.time()
+        return jsonify({"ok": True, "sig": BACKEND_SIG})
+
+    @app.route("/api/shutdown", methods=["POST"])
+    def api_shutdown():
+        app.config["SHUTDOWN_REQUESTED"] = True
         return jsonify({"ok": True})
 
     @app.route("/api/stream")

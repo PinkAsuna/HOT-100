@@ -36,18 +36,39 @@ if _saved_proxy:
     os.environ["HOT100_OUTBOUND_PROXY"] = _saved_proxy
 
 from werkzeug.serving import make_server
-from backend.server import create_app
+from backend.server import BACKEND_SIG, create_app
 
 
-def _is_our_server_alive(port: int) -> bool:
+def _check_running_server(port: int):
+    """Return ('match' | 'stale' | 'none') for port."""
+    import json
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{port}/api/heartbeat", method="POST")
-        # Bypass any system proxy for localhost check
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with opener.open(req, timeout=0.4) as r:
-            return r.status == 200
+            if r.status != 200:
+                return "none"
+            data = json.loads(r.read().decode("utf-8", errors="ignore") or "{}")
+            return "match" if data.get("sig") == BACKEND_SIG else "stale"
     except Exception:
-        return False
+        return "none"
+
+
+def _shutdown_stale_server(port: int):
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/shutdown", method="POST")
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        opener.open(req, timeout=0.5).read()
+    except Exception:
+        pass
+    # Wait briefly for port release
+    for _ in range(15):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(("127.0.0.1", port))
+                return
+            except OSError:
+                time.sleep(0.1)
 
 
 def find_free_port(preferred=5179) -> int:
@@ -183,17 +204,17 @@ def launch_native_app_window(url: str, srv, flask_app):
         flask_app.config["LAST_HEARTBEAT"] = time.time()
         start_t = time.time()
         while True:
-            time.sleep(1.0)
+            time.sleep(0.5)
+            if flask_app.config.get("SHUTDOWN_REQUESTED"):
+                break
             active = flask_app.config.get("ACTIVE_CLIENTS", 0)
             idle = time.time() - flask_app.config.get("LAST_HEARTBEAT", start_t)
             proc_alive = (proc.poll() is None)
-            # Keep backend alive while browser process is running OR any window SSE is connected.
-            # Grace period (7s after last disconnect, 12s at initial boot) survives F5 reloads cleanly.
             if active > 0:
                 continue
-            if proc_alive and (time.time() - start_t < 15.0 or idle < 15.0):
+            if proc_alive and (time.time() - start_t < 15.0 or idle < 12.0):
                 continue
-            if idle < 7.0:
+            if idle < 3.5:
                 continue
             break
     finally:
@@ -201,14 +222,18 @@ def launch_native_app_window(url: str, srv, flask_app):
 
 
 def main():
-    # Single-instance optimization: if our backend is already running on 5179, reuse it!
-    if "--server-only" not in sys.argv and _is_our_server_alive(5179):
-        url = "http://127.0.0.1:5179"
-        if "--browser" in sys.argv:
-            webbrowser.open(url)
-        else:
-            launch_native_app_window(url, None, None)
-        return
+    # Single-instance check: reuse ONLY if running backend matches latest code; if stale, replace it!
+    if "--server-only" not in sys.argv:
+        state = _check_running_server(5179)
+        if state == "match":
+            url = "http://127.0.0.1:5179"
+            if "--browser" in sys.argv:
+                webbrowser.open(url)
+            else:
+                launch_native_app_window(url, None, None)
+            return
+        elif state == "stale":
+            _shutdown_stale_server(5179)
 
     port = find_free_port(5179)
     srv, flask_app = start_server_fast(port)
