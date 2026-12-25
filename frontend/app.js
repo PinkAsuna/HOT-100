@@ -676,7 +676,7 @@
     try {
       const res = await api('/api/run', {
         method: 'POST',
-        body: JSON.stringify({ code: S.ws.code, stdin: S.ws.customInput }),
+        body: JSON.stringify({ code: S.ws.code, stdin: S.ws.customInput, problem_id: S.ws.problemId }),
       });
       S.ws.customResult = res;
     } catch (e) {

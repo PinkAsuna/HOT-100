@@ -176,7 +176,58 @@ def _compile_cpp(code: str, tmpdir: str, gxx: str, opt: str):
     return True, exe, compile_ms, (res.stderr or "").replace(src, "main.cpp").strip()
 
 
-def run_custom(code: str, stdin_text: str, timeout_sec: float = 2.5):
+def _compute_expected_for_input(prob: dict, stdin_text: str, gxx: str):
+    """Find expected output for stdin_text: instant sample match first, else run cached ref solution."""
+    if not prob:
+        return None
+    norm_in = "\n".join(_normalize_lines(stdin_text))
+    for sc in (prob.get("sample_cases") or []) + (prob.get("judge_cases") or []):
+        if "\n".join(_normalize_lines(sc.get("input", ""))) == norm_in:
+            return sc.get("output", "")
+
+    sol_code = (prob.get("solution_code") or "").strip()
+    pid = prob.get("id", "")
+    if not sol_code or not pid:
+        return None
+
+    import hashlib
+    ref_dir = os.path.join(USER_DATA_DIR, "ref_bins")
+    os.makedirs(ref_dir, exist_ok=True)
+    sig = hashlib.md5(sol_code.encode("utf-8")).hexdigest()[:10]
+    safe_pid = "".join(c if c.isalnum() or c in "-_" else "_" for c in pid)
+    ref_exe = os.path.join(ref_dir, f"{safe_pid}_{sig}" + (".exe" if os.name == "nt" else ""))
+    env = _build_env(gxx)
+
+    if not os.path.isfile(ref_exe):
+        with tempfile.TemporaryDirectory(dir=os.path.join(USER_DATA_DIR, "judge_tmp")) as td:
+            ok, tmp_exe, _, _ = _compile_cpp(sol_code, td, gxx, "-O2")
+            if not ok:
+                return None
+            try:
+                shutil.copy2(tmp_exe, ref_exe)
+            except Exception:
+                return None
+
+    try:
+        proc = subprocess.run(
+            [ref_exe],
+            input=stdin_text or "",
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=2.5,
+            env=env,
+            creationflags=CREATE_NO_WINDOW,
+        )
+        if proc.returncode == 0:
+            return proc.stdout
+    except Exception:
+        return None
+    return None
+
+
+def run_custom(code: str, stdin_text: str, timeout_sec: float = 2.5, prob: dict = None):
     settings = get_settings()
     gxx = detect_gxx(settings.get("gxx_path", ""))
     if not gxx:
@@ -221,13 +272,31 @@ def run_custom(code: str, stdin_text: str, timeout_sec: float = 2.5):
                     "stdout": proc.stdout[:12000],
                     "stderr": (proc.stderr or f"非零退出码: {proc.returncode}")[:4000],
                 }
+
+            expected = _compute_expected_for_input(prob, stdin_text, gxx) if prob else None
+            judge_mode = (prob.get("judge_mode", "exact") if prob else "exact")
+            if expected is not None:
+                matched = compare_output(proc.stdout, expected, judge_mode)
+                return {
+                    "ok": matched,
+                    "verdict": "AC" if matched else "WA",
+                    "compile_ms": compile_ms,
+                    "time_ms": run_ms,
+                    "exit_code": 0,
+                    "stdout": proc.stdout[:12000],
+                    "expected": expected[:12000],
+                    "stderr": proc.stderr[:4000],
+                    "warnings": cerr[:2000],
+                }
+
             return {
                 "ok": True,
-                "verdict": "OK",
+                "verdict": "RUN",
                 "compile_ms": compile_ms,
                 "time_ms": run_ms,
                 "exit_code": 0,
                 "stdout": proc.stdout[:12000],
+                "expected": None,
                 "stderr": proc.stderr[:4000],
                 "warnings": cerr[:2000],
             }

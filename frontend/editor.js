@@ -474,7 +474,9 @@ class CppEditor {
       const end = ta.selectionEnd;
       const val = ta.value;
 
-      // Smart Backspace: delete matching empty pair () [] {} "" '' together!
+      // Smart Backspace:
+      // 1) Delete matching empty pair () [] {} "" '' together
+      // 2) If only leading spaces precede cursor on this line, jump back to previous 4-space tab stop!
       if (e.key === 'Backspace' && !e.ctrlKey && !e.altKey && start === end && start > 0) {
         const prev = val[start - 1];
         const next = val[start];
@@ -482,6 +484,15 @@ class CppEditor {
           e.preventDefault();
           const newVal = val.slice(0, start - 1) + val.slice(start + 1);
           this._applyEdit(newVal, start - 1);
+          return;
+        }
+        const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+        const beforeCursor = val.slice(lineStart, start);
+        if (beforeCursor.length > 0 && /^ +$/.test(beforeCursor)) {
+          e.preventDefault();
+          const delCount = beforeCursor.length % 4 === 0 ? 4 : (beforeCursor.length % 4);
+          const newVal = val.slice(0, start - delCount) + val.slice(start);
+          this._applyEdit(newVal, start - delCount);
           return;
         }
       }

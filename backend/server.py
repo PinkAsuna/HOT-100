@@ -179,7 +179,9 @@ def create_app():
         body = request.get_json(silent=True) or {}
         code = body.get("code", "")
         stdin_text = body.get("stdin", "")
-        res = run_custom(code, stdin_text)
+        pid = body.get("problem_id", "")
+        prob = get_problem_detail(pid) if pid else None
+        res = run_custom(code, stdin_text, prob=prob)
         return jsonify(res)
 
     @app.route("/api/submit", methods=["POST"])

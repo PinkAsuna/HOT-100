@@ -408,8 +408,25 @@
           outHtml = `<div style="color:#7c3aed;font-weight:700;margin-bottom:6px">TLE</div>${escapeHtml(cr.stderr || '')}`;
         } else if (cr.verdict === 'RE') {
           outHtml = `<div style="color:var(--rose);font-weight:700;margin-bottom:6px">RE (${cr.time_ms}ms)</div>${escapeHtml(cr.stderr || '')}\n${escapeHtml(cr.stdout || '')}`;
+        } else if (cr.verdict === 'WA') {
+          outHtml = `
+            <div style="color:var(--rose);font-weight:800;margin-bottom:8px">✕ Wrong Answer (${cr.time_ms}ms)</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div>
+                <div style="font-size:11px;color:var(--rose);font-weight:700;margin-bottom:3px">${t('lbl_output')}</div>
+                <div style="padding:7px 9px;border-radius:7px;background:var(--rose-soft)">${escapeHtml(cr.stdout || '(empty)')}</div>
+              </div>
+              <div>
+                <div style="font-size:11px;color:var(--green);font-weight:700;margin-bottom:3px">${t('lbl_expected')}</div>
+                <div style="padding:7px 9px;border-radius:7px;background:var(--green-soft)">${escapeHtml(cr.expected || '(empty)')}</div>
+              </div>
+            </div>
+            ${cr.stderr ? `\n<span style="color:var(--amber)">[stderr]\n${escapeHtml(cr.stderr)}</span>` : ''}
+          `;
+        } else if (cr.verdict === 'AC') {
+          outHtml = `<div style="color:var(--green);font-weight:800;margin-bottom:6px">✓ Accepted · ${cr.compile_ms}ms / ${cr.time_ms}ms</div>${escapeHtml(cr.stdout || '(empty)')}${cr.stderr ? `\n<span style="color:var(--amber)">[stderr]\n${escapeHtml(cr.stderr)}</span>` : ''}`;
         } else {
-          outHtml = `<div style="color:var(--green);font-weight:700;margin-bottom:6px">OK · ${cr.compile_ms}ms / ${cr.time_ms}ms</div>${escapeHtml(cr.stdout || '(empty)')}${cr.stderr ? `\n<span style="color:var(--amber)">[stderr]\n${escapeHtml(cr.stderr)}</span>` : ''}`;
+          outHtml = `<div style="color:var(--text-secondary);font-weight:700;margin-bottom:6px">已运行 · ${cr.compile_ms}ms / ${cr.time_ms}ms</div>${escapeHtml(cr.stdout || '(empty)')}${cr.stderr ? `\n<span style="color:var(--amber)">[stderr]\n${escapeHtml(cr.stderr)}</span>` : ''}`;
         }
       }
       consoleBody = `
