@@ -1,22 +1,40 @@
 /* ============================================================
-   Lightweight Zero-Dependency C++17 ACM Code Editor
-   (Live syntax highlighting + line numbers + Tab/Enter/Pairs)
+   C++17 ACM Code Editor
+   - Full VS Code-style 9-token C++17 syntax highlighting
+   - Built-in Undo/Redo history stack (Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z)
+   - Smart Enter indent, Tab/Shift+Tab, Auto-pair & Backspace-pair deletion
    ============================================================ */
 
+const CPP_CTRL = new Set([
+  'if','else','for','while','do','switch','case','default',
+  'break','continue','return','goto','try','catch','throw'
+]);
+
 const CPP_KEYWORDS = new Set([
-  'alignas','alignof','and','asm','auto','break','case','catch','class','const',
-  'constexpr','continue','default','delete','do','else','enum','explicit','extern',
-  'false','for','friend','goto','if','inline','mutable','namespace','new','noexcept',
-  'nullptr','operator','private','protected','public','return','sizeof','static',
-  'struct','switch','template','this','throw','true','try','typedef','typename',
-  'union','using','virtual','volatile','while'
+  'alignas','alignof','and','asm','auto','class','const','constexpr',
+  'const_cast','decltype','delete','dynamic_cast','enum','explicit','export',
+  'extern','false','final','friend','inline','mutable','namespace','new',
+  'noexcept','nullptr','operator','or','override','private','protected',
+  'public','reinterpret_cast','sizeof','static','static_assert','static_cast',
+  'struct','template','this','true','typedef','typeid','typename','union',
+  'using','virtual','volatile'
 ]);
 
 const CPP_TYPES = new Set([
-  'bool','char','double','float','int','long','short','signed','unsigned','void',
-  'size_t','int64_t','uint64_t','string','vector','unordered_map','unordered_set',
-  'map','set','multiset','queue','deque','stack','priority_queue','pair','tuple',
-  'list','array','bitset','ListNode','TreeNode','Node','cin','cout','endl','ios'
+  'bool','char','char16_t','char32_t','double','float','int','long','short',
+  'signed','unsigned','void','wchar_t','size_t','ptrdiff_t','int8_t','int16_t',
+  'int32_t','int64_t','uint8_t','uint16_t','uint32_t','uint64_t','ll','ull',
+  'string','string_view','vector','unordered_map','unordered_set','map','set',
+  'multimap','multiset','queue','deque','stack','priority_queue','pair','tuple',
+  'list','forward_list','array','bitset','function','optional','variant',
+  'istream','ostream','iostream','stringstream','istringstream','ostringstream',
+  'greater','less','numeric_limits','iterator','ListNode','TreeNode','Node',
+  'std','ios','cin','cout','cerr','endl'
+]);
+
+const CPP_MACROS = new Set([
+  'INT_MAX','INT_MIN','UINT_MAX','LONG_MAX','LONG_MIN','LLONG_MAX','LLONG_MIN',
+  'ULLONG_MAX','DBL_MAX','DBL_MIN','NULL','EOF','NPOS','INF','MOD','MAXN'
 ]);
 
 function escapeHtml(str) {
@@ -35,13 +53,26 @@ function highlightCpp(code) {
   while (i < n) {
     const ch = src[i];
 
-    // Preprocessor directive at line start
-    if (ch === '#' && (i === 0 || src[i - 1] === '\n')) {
-      let j = i;
-      while (j < n && src[j] !== '\n') j++;
-      out += `<span class="tok-pre">${escapeHtml(src.slice(i, j))}</span>`;
-      i = j;
-      continue;
+    // Preprocessor directive (#include, #define, #pragma ...) even after leading spaces
+    if (ch === '#') {
+      let lineStart = i - 1;
+      while (lineStart >= 0 && (src[lineStart] === ' ' || src[lineStart] === '\t')) lineStart--;
+      if (lineStart < 0 || src[lineStart] === '\n') {
+        let j = i;
+        while (j < n && src[j] !== '\n') j++;
+        const line = src.slice(i, j);
+        // Split "#include" + "<header>" or "\"header\"" nicely
+        const m = line.match(/^(#\s*[A-Za-z_]+)(\s*)(<[^>]*>|"[^"]*")?(.*)$/);
+        if (m) {
+          out += `<span class="tok-pre">${escapeHtml(m[1])}</span>${escapeHtml(m[2] || '')}`;
+          if (m[3]) out += `<span class="tok-str">${escapeHtml(m[3])}</span>`;
+          if (m[4]) out += `<span class="tok-pre">${escapeHtml(m[4])}</span>`;
+        } else {
+          out += `<span class="tok-pre">${escapeHtml(line)}</span>`;
+        }
+        i = j;
+        continue;
+      }
     }
 
     // Line comment
@@ -77,10 +108,10 @@ function highlightCpp(code) {
       continue;
     }
 
-    // Number
+    // Number (including hex 0x..., scientific 1e9, suffixes u/ll/f)
     if (/[0-9]/.test(ch) && (i === 0 || !/[A-Za-z0-9_]/.test(src[i - 1]))) {
       let j = i;
-      while (j < n && /[0-9a-fA-FxX.eE+-]/.test(src[j])) {
+      while (j < n && /[0-9a-fA-FxX.eEuUlLfF+-]/.test(src[j])) {
         if ((src[j] === '+' || src[j] === '-') && j > i && src[j - 1] !== 'e' && src[j - 1] !== 'E') break;
         j++;
       }
@@ -94,9 +125,25 @@ function highlightCpp(code) {
       let j = i + 1;
       while (j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
       const word = src.slice(i, j);
-      if (CPP_KEYWORDS.has(word)) {
+
+      // Peek ahead for '(' or '::'
+      let k = j;
+      while (k < n && (src[k] === ' ' || src[k] === '\t')) k++;
+      const followedByParen = (k < n && src[k] === '(');
+      const followedByScope = (j + 1 < n && src[j] === ':' && src[j + 1] === ':');
+
+      if (CPP_CTRL.has(word)) {
+        out += `<span class="tok-ctrl">${word}</span>`;
+      } else if (CPP_KEYWORDS.has(word)) {
         out += `<span class="tok-kw">${word}</span>`;
-      } else if (CPP_TYPES.has(word)) {
+      } else if (CPP_TYPES.has(word) || followedByScope) {
+        out += `<span class="tok-type">${word}</span>`;
+      } else if (CPP_MACROS.has(word) || (/^[A-Z][A-Z0-9_]{1,}$/.test(word) && !followedByParen)) {
+        out += `<span class="tok-macro">${word}</span>`;
+      } else if (followedByParen) {
+        out += `<span class="tok-fn">${word}</span>`;
+      } else if (/^[A-Z][A-Za-z0-9_]*$/.test(word)) {
+        // User-defined CamelCase struct/class type (e.g., Solution, LRUCache, Trie)
         out += `<span class="tok-type">${word}</span>`;
       } else {
         out += word;
@@ -248,6 +295,13 @@ class CppEditor {
     this.onSave = options.onSave || (() => {});
     this.fontSize = options.fontSize || 13.5;
 
+    // Dedicated VS Code-grade Undo / Redo stack (never broken by programmatic Enter/Tab/Pairs!)
+    this.undoStack = [];
+    this.redoStack = [];
+    this.lastSnap = { value: '', start: 0, end: 0 };
+    this.lastInputTime = 0;
+    this.maxHistory = 300;
+
     this.mountEl.innerHTML = `
       <div class="editor-gutter">1</div>
       <div class="editor-viewport">
@@ -263,8 +317,16 @@ class CppEditor {
     this.setFontSize(this.fontSize);
   }
 
-  setValue(val) {
-    this.textarea.value = val || '';
+  setValue(val, pushHistory = false) {
+    const nextVal = val || '';
+    if (pushHistory && nextVal !== this.textarea.value) {
+      this._pushUndo(this._currentSnap());
+    } else if (!pushHistory) {
+      this.undoStack = [];
+      this.redoStack = [];
+    }
+    this.textarea.value = nextVal;
+    this.lastSnap = { value: nextVal, start: 0, end: 0 };
     this._render();
   }
 
@@ -277,6 +339,59 @@ class CppEditor {
     this.gutter.style.fontSize = this.fontSize + 'px';
     this.highlight.style.fontSize = this.fontSize + 'px';
     this.textarea.style.fontSize = this.fontSize + 'px';
+  }
+
+  _currentSnap() {
+    return {
+      value: this.textarea.value,
+      start: this.textarea.selectionStart,
+      end: this.textarea.selectionEnd,
+    };
+  }
+
+  _pushUndo(snap) {
+    const top = this.undoStack[this.undoStack.length - 1];
+    if (top && top.value === snap.value) return;
+    this.undoStack.push(snap);
+    if (this.undoStack.length > this.maxHistory) this.undoStack.shift();
+    this.redoStack = [];
+  }
+
+  _applyEdit(newValue, newStart, newEnd = newStart) {
+    this._pushUndo(this._currentSnap());
+    this.textarea.value = newValue;
+    this.textarea.selectionStart = newStart;
+    this.textarea.selectionEnd = newEnd;
+    this.lastSnap = { value: newValue, start: newStart, end: newEnd };
+    this.lastInputTime = 0; // force next typing burst to record a clean checkpoint
+    this._render();
+    this.onChange(newValue);
+  }
+
+  undo() {
+    if (this.undoStack.length === 0) return;
+    this.redoStack.push(this._currentSnap());
+    const prev = this.undoStack.pop();
+    this.textarea.value = prev.value;
+    this.textarea.selectionStart = prev.start;
+    this.textarea.selectionEnd = prev.end;
+    this.lastSnap = { ...prev };
+    this.lastInputTime = 0;
+    this._render();
+    this.onChange(prev.value);
+  }
+
+  redo() {
+    if (this.redoStack.length === 0) return;
+    this.undoStack.push(this._currentSnap());
+    const next = this.redoStack.pop();
+    this.textarea.value = next.value;
+    this.textarea.selectionStart = next.start;
+    this.textarea.selectionEnd = next.end;
+    this.lastSnap = { ...next };
+    this.lastInputTime = 0;
+    this._render();
+    this.onChange(next.value);
   }
 
   _render() {
@@ -298,14 +413,44 @@ class CppEditor {
   _bindEvents() {
     const ta = this.textarea;
 
-    ta.addEventListener('input', () => {
+    ta.addEventListener('input', (e) => {
+      const now = Date.now();
+      const inputType = e.inputType || '';
+      const isBoundary =
+        now - this.lastInputTime > 380 ||
+        inputType.includes('Paste') ||
+        inputType.includes('Delete') ||
+        inputType === 'insertLineBreak' ||
+        (e.data && /[\s;{}()[\]]/.test(e.data));
+
+      if (isBoundary && this.lastSnap.value !== ta.value) {
+        this._pushUndo(this.lastSnap);
+      }
+      this.lastSnap = this._currentSnap();
+      this.lastInputTime = now;
       this._render();
       this.onChange(ta.value);
     });
 
     ta.addEventListener('scroll', () => this._syncScroll());
 
+    const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
+
     ta.addEventListener('keydown', (e) => {
+      const keyLower = (e.key || '').toLowerCase();
+
+      // Ctrl+Z -> Undo
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && keyLower === 'z') {
+        e.preventDefault();
+        this.undo();
+        return;
+      }
+      // Ctrl+Y or Ctrl+Shift+Z -> Redo
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (keyLower === 'y' || (e.shiftKey && keyLower === 'z'))) {
+        e.preventDefault();
+        this.redo();
+        return;
+      }
       // Ctrl+Shift+Enter -> Submit
       if (e.ctrlKey && e.shiftKey && e.key === 'Enter') {
         e.preventDefault();
@@ -319,7 +464,7 @@ class CppEditor {
         return;
       }
       // Ctrl+S -> Save draft
-      if (e.ctrlKey && (e.key === 's' || e.key === 'S')) {
+      if (e.ctrlKey && keyLower === 's') {
         e.preventDefault();
         this.onSave();
         return;
@@ -329,31 +474,33 @@ class CppEditor {
       const end = ta.selectionEnd;
       const val = ta.value;
 
+      // Smart Backspace: delete matching empty pair () [] {} "" '' together!
+      if (e.key === 'Backspace' && !e.ctrlKey && !e.altKey && start === end && start > 0) {
+        const prev = val[start - 1];
+        const next = val[start];
+        if (pairs[prev] && pairs[prev] === next) {
+          e.preventDefault();
+          const newVal = val.slice(0, start - 1) + val.slice(start + 1);
+          this._applyEdit(newVal, start - 1);
+          return;
+        }
+      }
+
       // Tab / Shift+Tab
       if (e.key === 'Tab') {
         e.preventDefault();
         if (start === end && !e.shiftKey) {
-          ta.value = val.slice(0, start) + '    ' + val.slice(end);
-          ta.selectionStart = ta.selectionEnd = start + 4;
+          this._applyEdit(val.slice(0, start) + '    ' + val.slice(end), start + 4);
         } else {
           const lineStart = val.lastIndexOf('\n', start - 1) + 1;
           const block = val.slice(lineStart, end);
-          let replaced;
-          if (e.shiftKey) {
-            replaced = block.replace(/^ {1,4}/gm, '');
-          } else {
-            replaced = block.replace(/^/gm, '    ');
-          }
-          ta.value = val.slice(0, lineStart) + replaced + val.slice(end);
-          ta.selectionStart = lineStart;
-          ta.selectionEnd = lineStart + replaced.length;
+          const replaced = e.shiftKey ? block.replace(/^ {1,4}/gm, '') : block.replace(/^/gm, '    ');
+          this._applyEdit(val.slice(0, lineStart) + replaced + val.slice(end), lineStart, lineStart + replaced.length);
         }
-        this._render();
-        this.onChange(ta.value);
         return;
       }
 
-      // Smart Enter auto-indent
+      // Smart Enter auto-indent (fully undoable with Ctrl+Z!)
       if (e.key === 'Enter') {
         e.preventDefault();
         const lineStart = val.lastIndexOf('\n', start - 1) + 1;
@@ -365,21 +512,16 @@ class CppEditor {
 
         if (prevChar === '{' && nextChar === '}') {
           const insert = '\n' + baseIndent + '    \n' + baseIndent;
-          ta.value = val.slice(0, start) + insert + val.slice(end);
-          ta.selectionStart = ta.selectionEnd = start + baseIndent.length + 5;
+          this._applyEdit(val.slice(0, start) + insert + val.slice(end), start + baseIndent.length + 5);
         } else {
           const extra = prevChar === '{' ? '    ' : '';
           const insert = '\n' + baseIndent + extra;
-          ta.value = val.slice(0, start) + insert + val.slice(end);
-          ta.selectionStart = ta.selectionEnd = start + insert.length;
+          this._applyEdit(val.slice(0, start) + insert + val.slice(end), start + insert.length);
         }
-        this._render();
-        this.onChange(ta.value);
         return;
       }
 
-      // Auto-close brackets & quotes
-      const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
+      // Auto-close brackets & quotes (fully undoable with Ctrl+Z!)
       if (pairs[e.key] && !e.ctrlKey && !e.altKey) {
         const closing = pairs[e.key];
         if (start === end && val[end] === closing && (e.key === '"' || e.key === "'")) {
@@ -389,10 +531,7 @@ class CppEditor {
         }
         if (start === end && (!val[end] || /[\s)\]},;]/.test(val[end]))) {
           e.preventDefault();
-          ta.value = val.slice(0, start) + e.key + closing + val.slice(end);
-          ta.selectionStart = ta.selectionEnd = start + 1;
-          this._render();
-          this.onChange(ta.value);
+          this._applyEdit(val.slice(0, start) + e.key + closing + val.slice(end), start + 1);
           return;
         }
       }

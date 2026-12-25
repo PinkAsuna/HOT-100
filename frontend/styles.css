@@ -51,14 +51,16 @@ html[data-theme="light"] {
   --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
   --shadow-float: 0 10px 28px -6px rgba(15, 23, 42, 0.12), 0 4px 10px -4px rgba(15, 23, 42, 0.05);
 
-  /* Classic VS Code Light+ C++ syntax */
+  /* Classic VS Code Light+ 9-token C++ syntax */
+  --syn-ctrl: #af00db;
   --syn-kw: #0000ff;
-  --syn-type: #0b7285;
+  --syn-type: #267f99;
+  --syn-fn: #795e26;
+  --syn-macro: #0070c1;
   --syn-pre: #af00db;
   --syn-str: #a31515;
   --syn-num: #098658;
-  --syn-com: #6a737d;
-  --syn-fn: #795e26;
+  --syn-com: #008000;
 
   --hm-0: #ebedf0;
   --hm-1: #9be9a8;
@@ -101,13 +103,15 @@ html[data-theme="dark"] {
   --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.25);
   --shadow-float: 0 14px 34px rgba(0, 0, 0, 0.45);
 
-  --syn-kw: #60a5fa;
+  --syn-ctrl: #c586c0;
+  --syn-kw: #569cd6;
   --syn-type: #4ec9b0;
+  --syn-fn: #dcdcaa;
+  --syn-macro: #4fc1ff;
   --syn-pre: #c586c0;
   --syn-str: #ce9178;
   --syn-num: #b5cea8;
   --syn-com: #6a9955;
-  --syn-fn: #dcdcaa;
 
   --hm-0: #2c2c32;
   --hm-1: #0e4429;
@@ -1404,9 +1408,12 @@ html, body {
   background: rgba(99, 102, 241, 0.32);
 }
 
-/* Syntax Token Classes */
+/* Syntax Token Classes (Full 9-Token VS Code C++17 Palette) */
+.tok-ctrl { color: var(--syn-ctrl); font-weight: 600; }
 .tok-kw { color: var(--syn-kw); font-weight: 600; }
 .tok-type { color: var(--syn-type); }
+.tok-fn { color: var(--syn-fn); }
+.tok-macro { color: var(--syn-macro); font-weight: 600; }
 .tok-pre { color: var(--syn-pre); }
 .tok-str { color: var(--syn-str); }
 .tok-num { color: var(--syn-num); }

@@ -40,6 +40,9 @@
       timerSec: 0,
       timerRunning: false,
       timerHandle: null,
+      timers: {},        // per-problem independent elapsed timer (preserved across A <-> B switches!)
+      codeCache: {},     // per-problem instant code buffer across switches
+      historyCache: {},  // per-problem Undo/Redo stacks preserved across tab/problem switches!
       splitRatio: 45,
       editor: null,
       code: '',
@@ -224,6 +227,7 @@
     S.ws.timerHandle = setInterval(() => {
       if (!S.ws.timerRunning) return;
       S.ws.timerSec++;
+      if (S.ws.problemId) S.ws.timers[S.ws.problemId] = S.ws.timerSec;
       const disp = document.getElementById('ws-timer-display');
       if (disp) disp.textContent = Views.fmtSec(S.ws.timerSec);
     }, 1000);
@@ -341,6 +345,19 @@
 
   /* ---------------- Open Problem in Workspace ---------------- */
   async function openProblem(pid, opts = {}) {
+    // Save outgoing problem's live timer, code & undo stack BEFORE switching!
+    if (S.ws.problemId) {
+      S.ws.timers[S.ws.problemId] = S.ws.timerSec;
+      S.ws.codeCache[S.ws.problemId] = S.ws.code;
+      if (S.ws.editor) {
+        S.ws.historyCache[S.ws.problemId] = {
+          undo: S.ws.editor.undoStack,
+          redo: S.ws.editor.redoStack,
+        };
+      }
+      persistDraft(false);
+    }
+
     try {
       const data = await api(`/api/problems/${encodeURIComponent(pid)}`);
       const prob = data.problem;
@@ -352,9 +369,14 @@
       S.ws.judgeResult = null;
       S.ws.forceRevealMeta = false;
       S.ws.revealed = { hint: false, intuition: false, code: false, chat: false };
-      S.ws.code = opts.overrideCode != null ? opts.overrideCode : (prob.draft_code || prob.starter_code || ACM_SNIPPETS.base);
+      S.ws.code =
+        opts.overrideCode != null
+          ? opts.overrideCode
+          : (S.ws.codeCache[pid] != null ? S.ws.codeCache[pid] : (prob.draft_code || prob.starter_code || ACM_SNIPPETS.base));
       S.ws.customInput = (prob.sample_cases && prob.sample_cases[0] && prob.sample_cases[0].input) || '';
-      S.ws.timerSec = 0;
+      // Restore this problem's own accumulated timer instead of resetting to 0!
+      S.ws.timerSec = opts.resetTimer ? 0 : (S.ws.timers[pid] || 0);
+      S.ws.timers[pid] = S.ws.timerSec;
       startTimer();
       await switchView('workspace');
     } catch (e) {
@@ -385,6 +407,8 @@
         new Promise(r => setTimeout(r, 520)), // crisp tactile shuffle feel
       ]);
       S.contest.drawn = res.drawn || [];
+      // Fresh blind draw resets timers only for the newly dealt round
+      for (const d of S.contest.drawn) delete S.ws.timers[d.id];
       S.contest.shuffling = false;
       renderActiveView();
       toast(`已抽 ${S.contest.drawn.length} 题`, 'ok');
@@ -467,7 +491,17 @@
         onSave: () => persistDraft(true),
       });
       editor.setValue(S.ws.code);
+      const savedHist = S.ws.historyCache[S.ws.problemId];
+      if (savedHist) {
+        editor.undoStack = savedHist.undo;
+        editor.redoStack = savedHist.redo;
+      }
       S.ws.editor = editor;
+      // Keep live reference updated in cache so re-renders inside workspace keep undo stack!
+      S.ws.historyCache[S.ws.problemId] = {
+        get undo() { return editor.undoStack; },
+        get redo() { return editor.redoStack; },
+      };
     }
 
     // Contest switcher
@@ -487,6 +521,7 @@
     const tReset = root.querySelector('#btn-timer-reset');
     if (tReset) tReset.onclick = () => {
       S.ws.timerSec = 0;
+      if (S.ws.problemId) S.ws.timers[S.ws.problemId] = 0;
       const disp = document.getElementById('ws-timer-display');
       if (disp) disp.textContent = '00:00';
       toast('计时器已重置');
@@ -547,7 +582,7 @@
     const btnLoadSol = root.querySelector('#btn-load-sol');
     if (btnLoadSol) btnLoadSol.onclick = () => {
       S.ws.code = S.ws.problem.solution_code || '';
-      if (S.ws.editor) S.ws.editor.setValue(S.ws.code);
+      if (S.ws.editor) S.ws.editor.setValue(S.ws.code, true);
       toast('已载入参考代码，可直接点「提交判题」验证！', 'ok');
     };
 
@@ -566,7 +601,7 @@
         const key = btn.dataset.snippet;
         if (ACM_SNIPPETS[key]) {
           S.ws.code = ACM_SNIPPETS[key];
-          if (S.ws.editor) S.ws.editor.setValue(S.ws.code);
+          if (S.ws.editor) S.ws.editor.setValue(S.ws.code, true);
           toast(`已插入「${btn.textContent}」模板`, 'ok');
         }
       };

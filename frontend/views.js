@@ -175,7 +175,7 @@
                 <div class="contest-card-title">${escapeHtml(displayTitle(p, blind))}</div>
                 <div class="contest-card-meta">${renderBadges(p, blind)}</div>
                 <div class="contest-card-foot">
-                  <span>${p.best_elapsed_sec ? fmtSec(p.best_elapsed_sec) : t('not_timed')}</span>
+                  <span>${S.ws.timers && S.ws.timers[p.id] ? `⏱ ${fmtSec(S.ws.timers[p.id])}` : (p.best_elapsed_sec ? fmtSec(p.best_elapsed_sec) : t('not_timed'))}</span>
                   <span style="color:var(--accent);font-weight:700">${t('solve_arrow')}</span>
                 </div>
               </div>
