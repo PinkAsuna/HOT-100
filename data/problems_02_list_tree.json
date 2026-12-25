@@ -1,0 +1,1716 @@
+[
+  {
+    "id": "LC-160",
+    "lc_num": 160,
+    "order_idx": 22,
+    "title": "相交链表",
+    "category": "链表",
+    "difficulty": "简单",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "链表",
+      "双指针",
+      "相交节点"
+    ],
+    "statement": "给你两个单链表的头节点 `headA` 和 `headB`，请你找出并返回两个单链表相交的**起始节点**。如果两个链表不存在相交节点，则输出 `null`。\n\n注意：链表相交指的是**同一个节点对象（指针地址相同）**，而不仅仅是节点值相同。题目数据保证整个链式结构中不存在环，且评测要求在算法返回后，链表必须保持其原始结构。",
+    "input_format": "第一行包含三个非负整数 `lenA lenB lenC`，分别表示链表 A 独有前缀的长度、链表 B 独有前缀的长度，以及两条链表公共尾部的长度。\n接下来依次给出三段整数序列（长度为 0 的段可为空行或省略，总计 `lenA + lenB + lenC` 个整数）：\n- 链表 A 独有部分的 `lenA` 个节点值；\n- 链表 B 独有部分的 `lenB` 个节点值；\n- 公共尾部 C 的 `lenC` 个节点值（若 `lenC = 0` 表示两链表不相交）。",
+    "output_format": "输出相交起始节点的值（一个整数）；若两链表不相交，输出 `null`。",
+    "constraints_text": "0 <= lenA, lenB, lenC <= 3 * 10^4；节点值在 [-10^5, 10^5] 范围内；要求时间复杂度 O(m + n)，额外空间复杂度 O(1)。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "2 3 3\n4 1\n5 6 1\n8 4 5",
+        "output": "8",
+        "explanation": "链表 A 为 4->1->[8->4->5]，链表 B 为 5->6->1->[8->4->5]。虽然独有段中都有值 1，但不是同一个节点对象；真正的相交起点是公共段首节点 8。"
+      },
+      {
+        "input": "3 2 0\n2 6 4\n1 5",
+        "output": "null",
+        "explanation": "公共段长度为 0，两条链表不相交，输出 null。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "2 3 3\n4 1\n5 6 1\n8 4 5",
+        "output": "8"
+      },
+      {
+        "input": "3 2 0\n2 6 4\n1 5",
+        "output": "null"
+      },
+      {
+        "input": "3 1 2\n1 9 1\n3\n2 4",
+        "output": "2"
+      },
+      {
+        "input": "0 2 3\n\n7 8\n10 20 30",
+        "output": "10"
+      },
+      {
+        "input": "0 0 2\n\n\n-5 9",
+        "output": "-5"
+      },
+      {
+        "input": "0 0 0",
+        "output": "null"
+      }
+    ],
+    "hint_text": "如果两个人走完自己的路后，立刻换去走对方的路，他们走过的总路程会怎样？",
+    "solution_intuition": "### 核心直觉：「浪漫相遇法」（消除长度差）\n两条链表之所以不能同步一步步走就撞在一起，唯一原因就是**相交前的独有前缀长度不一样**（设独有长度分别为 `a`、`b`，公共尾部长度为 `c`）。\n\n让指针 `pA` 从 `headA` 出发、`pB` 从 `headB` 出发，每次各走一步：\n- `pA` 走完 A 到 `nullptr` 后，立刻切到 `headB` 继续走；\n- `pB` 走完 B 到 `nullptr` 后，立刻切到 `headA` 继续走。\n\n算一下路程：\n- **如果相交（`c > 0`）**：`pA` 走 `a + c + b` 步，`pB` 走 `b + c + a` 步，两人**精准在第一个相交节点撞面**！\n- **如果不相交（`c = 0`）**：`pA` 走 `a + b` 步到达 `nullptr`，`pB` 走 `b + a` 步也同时到达 `nullptr`，此时 `pA == pB == nullptr`，循环自然结束，绝不死循环！\n\n### 常见避坑点\n1. **一定要比指针地址 `pA != pB`，绝对不能比 `pA->val != pB->val`**！样例 1 里两条链各自都有节点 `1`，值相等但不是相交节点。\n2. **一定要走到 `nullptr` 再切头**（`pA = pA ? pA->next : headB;`），不能在 `pA->next == nullptr` 时提前切，否则两条不相交的链表会永远错过变成死循环！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    ListNode(int x) : val(x), next(nullptr) {}\n};\n\nListNode* getIntersectionNode(ListNode* headA, ListNode* headB) {\n    ListNode* pA = headA;\n    ListNode* pB = headB;\n    while (pA != pB) {\n        pA = (pA != nullptr) ? pA->next : headB;\n        pB = (pB != nullptr) ? pB->next : headA;\n    }\n    return pA;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int lenA, lenB, lenC;\n    if (!(cin >> lenA >> lenB >> lenC)) return 0;\n\n    vector<int> valsA(lenA), valsB(lenB), valsC(lenC);\n    for (int i = 0; i < lenA; i++) cin >> valsA[i];\n    for (int i = 0; i < lenB; i++) cin >> valsB[i];\n    for (int i = 0; i < lenC; i++) cin >> valsC[i];\n\n    ListNode dummyC(0);\n    ListNode* tailC = &dummyC;\n    for (int i = 0; i < lenC; i++) {\n        tailC->next = new ListNode(valsC[i]);\n        tailC = tailC->next;\n    }\n    ListNode* common = dummyC.next;\n\n    ListNode dummyA(0);\n    ListNode* tailA = &dummyA;\n    for (int i = 0; i < lenA; i++) {\n        tailA->next = new ListNode(valsA[i]);\n        tailA = tailA->next;\n    }\n    tailA->next = common;\n\n    ListNode dummyB(0);\n    ListNode* tailB = &dummyB;\n    for (int i = 0; i < lenB; i++) {\n        tailB->next = new ListNode(valsB[i]);\n        tailB = tailB->next;\n    }\n    tailB->next = common;\n\n    ListNode* ans = getIntersectionNode(dummyA.next, dummyB.next);\n    if (ans) cout << ans->val << '\\n';\n    else cout << \"null\\n\";\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-206",
+    "lc_num": 206,
+    "order_idx": 23,
+    "title": "反转链表",
+    "category": "链表",
+    "difficulty": "简单",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "链表",
+      "反转",
+      "双指针",
+      "递归"
+    ],
+    "statement": "给你单链表的头节点 `head`，请你反转整条链表，并输出反转后的链表节点值。",
+    "input_format": "第一行一个非负整数 `n`，表示链表节点数。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的整数，依次为链表节点值。",
+    "output_format": "一行输出反转后的链表各节点值，空格分隔；若链表为空（`n = 0`），输出 `EMPTY`。",
+    "constraints_text": "0 <= n <= 5000；-5000 <= Node.val <= 5000。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "5\n1 2 3 4 5",
+        "output": "5 4 3 2 1",
+        "explanation": "1->2->3->4->5 反转后变成 5->4->3->2->1。"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY",
+        "explanation": "空链表反转仍为空，输出 EMPTY。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "5\n1 2 3 4 5",
+        "output": "5 4 3 2 1"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "1\n42",
+        "output": "42"
+      },
+      {
+        "input": "2\n1 2",
+        "output": "2 1"
+      },
+      {
+        "input": "4\n-10 0 7 -10",
+        "output": "-10 7 0 -10"
+      }
+    ],
+    "hint_text": "记住四字口诀「存、掰、移、移」，顺序千万不能颠倒。",
+    "solution_intuition": "### 核心口诀：「存、掰、移、移」（所有链表翻转题的母模板！）\n维护两个指针：`pre = nullptr`（已经反转好的前驱）和 `cur = head`（当前待反转节点）。只要 `cur != nullptr`，机械重复 4 步：\n1. **存**：`ListNode* nxt = cur->next;` —— 先把后路存好，不然一掰指针后面整段就丢了！\n2. **掰**：`cur->next = pre;` —— 把当前节点的箭头反手掰向 `pre`。\n3. **移**：`pre = cur;` —— `pre` 前进一步。\n4. **移**：`cur = nxt;` —— `cur` 踩着刚才存好的后路前进一步。\n\n循环结束时 `cur` 走到 `nullptr`，**`pre` 稳稳停在原链表尾节点，也就是新表头**！\n\n### 顺手记一下递归「局部视角」\n把 `head->next` 后面的整段外包给 `newHead = reverseList(head->next)`，回来之后让 `head->next->next = head; head->next = nullptr;` 断掉旧箭头防成环，最后返回 `newHead`。迭代版空间 `O(1)`，面试优先写「存、掰、移、移」，后面 234 回文链表、25 K 个一组翻转全都直接复用它！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    ListNode(int x) : val(x), next(nullptr) {}\n};\n\nListNode* reverseList(ListNode* head) {\n    ListNode* pre = nullptr;\n    ListNode* cur = head;\n    while (cur != nullptr) {\n        ListNode* nxt = cur->next;\n        cur->next = pre;\n        pre = cur;\n        cur = nxt;\n    }\n    return pre;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    for (int i = 0; i < n; i++) {\n        int x;\n        cin >> x;\n        tail->next = new ListNode(x);\n        tail = tail->next;\n    }\n\n    ListNode* head = reverseList(dummy.next);\n    if (!head) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    for (ListNode* p = head; p != nullptr; p = p->next) {\n        if (p != head) cout << ' ';\n        cout << p->val;\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-234",
+    "lc_num": 234,
+    "order_idx": 24,
+    "title": "回文链表",
+    "category": "链表",
+    "difficulty": "简单",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "链表",
+      "快慢指针",
+      "反转链表"
+    ],
+    "statement": "给你一个单链表的头节点 `head`，请你判断该链表是否为回文链表。如果是，输出 `true`；否则，输出 `false`。",
+    "input_format": "第一行一个非负整数 `n`，表示链表节点数。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的整数。",
+    "output_format": "若链表是回文链表输出 `true`，否则输出 `false`。",
+    "constraints_text": "0 <= n <= 10^5；0 <= Node.val <= 9；进阶要求时间 O(n)、额外空间 O(1)。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "4\n1 2 2 1",
+        "output": "true",
+        "explanation": "正读和反读都是 1, 2, 2, 1，属于回文链表。"
+      },
+      {
+        "input": "2\n1 2",
+        "output": "false",
+        "explanation": "正读 1, 2，反读 2, 1，不对称。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "4\n1 2 2 1",
+        "output": "true"
+      },
+      {
+        "input": "2\n1 2",
+        "output": "false"
+      },
+      {
+        "input": "1\n7",
+        "output": "true"
+      },
+      {
+        "input": "5\n1 2 3 2 1",
+        "output": "true"
+      },
+      {
+        "input": "5\n1 2 3 4 1",
+        "output": "false"
+      },
+      {
+        "input": "0",
+        "output": "true"
+      }
+    ],
+    "hint_text": "想做到 O(1) 额外空间，不能抄进数组：先用快慢指针找中点，再把后半段原地反转！",
+    "solution_intuition": "### 核心思路：三步拼接两大基本功（`O(n)` 时间 + `O(1)` 空间）\n单链表不能从后往前走，所以直接把**后半段翻转过来**再跟前半段逐个比对！\n1. **快慢指针找前半段尾巴**：`slow = head, fast = head`，`while (fast->next && fast->next->next)` 时 `slow` 走 1 步、`fast` 走 2 步。\n   - 偶数长度 `1->2->2->1`：`slow` 停在第 1 个 `2`；后半段起点 `slow->next` 是第 2 个 `2`。\n   - 奇数长度 `1->2->3->2->1`：`slow` 停在正中间 `3`；后半段起点 `slow->next` 是右边的 `2`，正好自动跳过中间独苗 `3`！\n2. **复用 206 题「存、掰、移、移」**：调用 `reverseList(slow->next)` 把后半段原地反转，得到 `p2`。\n3. **双指针同步比对**：`p1 = head` 和 `p2` 同步往后走（以较短的 `p2 != nullptr` 为循环条件），只要发现 `p1->val != p2->val` 就判 `false`。\n\n### 面试加分小习惯\n比完之后可以再调一次 `slow->next = reverseList(secondHalf)` 把链表恢复原状，避免破坏调用方的数据结构！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    ListNode(int x) : val(x), next(nullptr) {}\n};\n\nListNode* reverseList(ListNode* head) {\n    ListNode* pre = nullptr;\n    ListNode* cur = head;\n    while (cur != nullptr) {\n        ListNode* nxt = cur->next;\n        cur->next = pre;\n        pre = cur;\n        cur = nxt;\n    }\n    return pre;\n}\n\nbool isPalindrome(ListNode* head) {\n    if (!head || !head->next) return true;\n    ListNode* slow = head;\n    ListNode* fast = head;\n    while (fast->next && fast->next->next) {\n        slow = slow->next;\n        fast = fast->next->next;\n    }\n    ListNode* secondHalf = reverseList(slow->next);\n    ListNode* p1 = head;\n    ListNode* p2 = secondHalf;\n    bool ok = true;\n    while (p2 != nullptr) {\n        if (p1->val != p2->val) {\n            ok = false;\n            break;\n        }\n        p1 = p1->next;\n        p2 = p2->next;\n    }\n    slow->next = reverseList(secondHalf);\n    return ok;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    for (int i = 0; i < n; i++) {\n        int x;\n        cin >> x;\n        tail->next = new ListNode(x);\n        tail = tail->next;\n    }\n\n    cout << (isPalindrome(dummy.next) ? \"true\\n\" : \"false\\n\");\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-141",
+    "lc_num": 141,
+    "order_idx": 25,
+    "title": "环形链表",
+    "category": "链表",
+    "difficulty": "简单",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "链表",
+      "快慢指针",
+      "Floyd判圈"
+    ],
+    "statement": "给你一个链表的头节点 `head`，判断链表中是否有环。\n\n如果链表中有某个节点，可以通过连续跟踪 `next` 指针再次到达，则链表中存在环。如果链表中存在环，输出 `true`；否则，输出 `false`。",
+    "input_format": "第一行两个整数 `n pos`，分别表示链表节点数和尾节点 `next` 指向的 0-indexed 位置（`pos = -1` 表示无环）。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的整数，表示各节点的值。",
+    "output_format": "若存在环输出 `true`，否则输出 `false`。",
+    "constraints_text": "0 <= n <= 10^4；-1 <= pos < n；-10^5 <= Node.val <= 10^5；进阶要求 O(1) 额外空间。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "4 1\n3 2 0 -4",
+        "output": "true",
+        "explanation": "尾节点 -4 的 next 指向下标 1 的节点 2，链表存在环。"
+      },
+      {
+        "input": "1 -1\n1",
+        "output": "false",
+        "explanation": "pos = -1 表示尾节点指向空指针，无环。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "4 1\n3 2 0 -4",
+        "output": "true"
+      },
+      {
+        "input": "1 -1\n1",
+        "output": "false"
+      },
+      {
+        "input": "1 0\n1",
+        "output": "true"
+      },
+      {
+        "input": "2 0\n1 2",
+        "output": "true"
+      },
+      {
+        "input": "0 -1",
+        "output": "false"
+      },
+      {
+        "input": "5 -1\n1 2 3 4 5",
+        "output": "false"
+      }
+    ],
+    "hint_text": "操场套圈：一个每次跑 2 步，一个每次跑 1 步，有环必然会撞上，没环跑得快的会先冲出终点。",
+    "solution_intuition": "### 核心直觉：Floyd 龟兔赛跑（操场套圈）\n让 `slow` 和 `fast` 都从 `head` 出发，每轮 `slow` 走 1 步、`fast` 走 2 步：\n- **如果没环**：跑得快的 `fast` 会率先撞到 `nullptr`（或 `fast->next == nullptr`），直接返回 `false`。\n- **如果有环**：两人先后进环后，`fast` 相对 `slow` 每轮拉近 `2 - 1 = 1` 步，绝对不会“跨过去跳过”，必然精准重合（`slow == fast`）！\n\n### 常见避坑点\n1. 循环条件必须写 **`while (fast && fast->next)`**（用 `&&` 不是 `||`！），且 `fast` 写在前面触发短路保护，这样空链表、单节点无环、奇偶长度无环全都稳稳接住。\n2. 要在**先移动一步之后**再判断 `if (slow == fast)`，因为初始时两人都在 `head` 上！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    ListNode(int x) : val(x), next(nullptr) {}\n};\n\nbool hasCycle(ListNode* head) {\n    ListNode* slow = head;\n    ListNode* fast = head;\n    while (fast && fast->next) {\n        slow = slow->next;\n        fast = fast->next->next;\n        if (slow == fast) return true;\n    }\n    return false;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n, pos;\n    if (!(cin >> n >> pos)) return 0;\n    vector<ListNode*> nodes(n, nullptr);\n    for (int i = 0; i < n; i++) {\n        int x;\n        cin >> x;\n        nodes[i] = new ListNode(x);\n        if (i > 0) nodes[i - 1]->next = nodes[i];\n    }\n    if (n > 0 && pos >= 0 && pos < n) {\n        nodes[n - 1]->next = nodes[pos];\n    }\n    ListNode* head = (n > 0) ? nodes[0] : nullptr;\n    cout << (hasCycle(head) ? \"true\\n\" : \"false\\n\");\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-142",
+    "lc_num": 142,
+    "order_idx": 26,
+    "title": "环形链表 II",
+    "category": "链表",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": true,
+    "tags": [
+      "链表",
+      "快慢指针",
+      "Floyd判圈",
+      "数学推导"
+    ],
+    "statement": "给定一个链表的头节点 `head`，返回链表**开始入环的第一个节点**对应的 0-indexed 下标。如果链表无环，则输出 `-1`。\n\n要求在构建链表后，使用真实指针算法定位入环节点（不能直接偷看输入参数 `pos`），且不得修改链表结构。",
+    "input_format": "第一行两个整数 `n pos`，分别表示链表节点数和尾节点 `next` 指向的 0-indexed 位置（`pos = -1` 表示无环）。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的整数。",
+    "output_format": "输出入环第一个节点的 0-indexed 下标；若链表无环，输出 `-1`。",
+    "constraints_text": "0 <= n <= 10^4；-1 <= pos < n；-10^5 <= Node.val <= 10^5；进阶要求 O(1) 额外空间。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "4 1\n3 2 0 -4",
+        "output": "1",
+        "explanation": "链表中存在环，尾节点连回下标 1（值为 2）的节点，故入环点下标为 1。"
+      },
+      {
+        "input": "1 -1\n1",
+        "output": "-1",
+        "explanation": "链表无环，输出 -1。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "4 1\n3 2 0 -4",
+        "output": "1"
+      },
+      {
+        "input": "1 -1\n1",
+        "output": "-1"
+      },
+      {
+        "input": "1 0\n9",
+        "output": "0"
+      },
+      {
+        "input": "2 0\n1 2",
+        "output": "0"
+      },
+      {
+        "input": "0 -1",
+        "output": "-1"
+      },
+      {
+        "input": "6 3\n5 5 5 5 5 5",
+        "output": "3"
+      }
+    ],
+    "hint_text": "快慢指针第一次相遇后，把其中一个指针放回 head，接着两人同时每次只走 1 步，再相遇的位置是谁？",
+    "solution_intuition": "### 核心推导：两阶段 Floyd 算法（必背结论 + 3 行数学秒证！）\n设头节点到入环点的距离为 **`a`**，环周长为 **`c`**，快慢指针第一次相遇时，慢指针在环里走了 **`b`** 步：\n- 慢指针走的路程：`a + b`\n- 快指针走的路程：`a + b + k * c`（多套了 `k` 圈）\n- 又因为快指针速度是慢指针的 2 倍：`2(a + b) = a + b + k * c` ⇒ **`a = (k - 1) * c + (c - b)`**！\n\n把公式翻译成大白话：\n> **从 `head` 走到入环点的距离 `a`，恰好等于从「相遇点」继续绕环走到入环点的距离 `(c - b)` 再多绕 `k - 1` 整圈！**\n\n### 两阶段代码骨架（教科书级标准写法）\n1. **第一阶段（找相遇点）**：`while (fast && fast->next)` 跑龟兔赛跑，若 `slow == fast` 立刻 `break`。\n2. **判无环**：`if (!fast || !fast->next) return nullptr;` —— 完美覆盖空链、单节点无环、奇偶无环，且 `!fast` 在前触发短路保护。\n3. **第二阶段（找入环点）**：复用 `fast = head;`，接着 `while (fast != slow)` 两人同步各走 1 步，再次撞面就是**入环起点**！（最后 ACM 输出时按指针地址比对出它的 0-indexed 下标，千万别按值比对，防止节点值重复！）",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    ListNode(int x) : val(x), next(nullptr) {}\n};\n\nListNode* detectCycle(ListNode* head) {\n    ListNode* slow = head;\n    ListNode* fast = head;\n    while (fast && fast->next) {\n        slow = slow->next;\n        fast = fast->next->next;\n        if (slow == fast) break;\n    }\n    if (!fast || !fast->next) return nullptr;\n    fast = head;\n    while (fast != slow) {\n        fast = fast->next;\n        slow = slow->next;\n    }\n    return slow;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n, pos;\n    if (!(cin >> n >> pos)) return 0;\n    vector<ListNode*> nodes(n, nullptr);\n    for (int i = 0; i < n; i++) {\n        int x;\n        cin >> x;\n        nodes[i] = new ListNode(x);\n        if (i > 0) nodes[i - 1]->next = nodes[i];\n    }\n    if (n > 0 && pos >= 0 && pos < n) {\n        nodes[n - 1]->next = nodes[pos];\n    }\n    ListNode* head = (n > 0) ? nodes[0] : nullptr;\n    ListNode* entry = detectCycle(head);\n    if (!entry) {\n        cout << -1 << '\\n';\n        return 0;\n    }\n    int idx = -1;\n    for (int i = 0; i < n; i++) {\n        if (nodes[i] == entry) {\n            idx = i;\n            break;\n        }\n    }\n    cout << idx << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-21",
+    "lc_num": 21,
+    "order_idx": 27,
+    "title": "合并两个有序链表",
+    "category": "链表",
+    "difficulty": "简单",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "链表",
+      "归并",
+      "哑节点"
+    ],
+    "statement": "将两个升序链表合并为一个新的**升序**链表并返回。新链表是通过拼接给定的两个链表的所有节点组成的。",
+    "input_format": "第一行两个非负整数 `n m`，分别表示两条有序链表的长度。\n接下来依次给出第一条链表的 `n` 个升序整数和第二条链表的 `m` 个升序整数（若某条长度为 0 则该段为空）。",
+    "output_format": "一行输出合并后的升序链表节点值，空格分隔；若结果为空（`n = m = 0`），输出 `EMPTY`。",
+    "constraints_text": "0 <= n, m <= 50；-100 <= Node.val <= 100；两条输入链表均按非递减顺序排列。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "3 3\n1 2 4\n1 3 4",
+        "output": "1 1 2 3 4 4",
+        "explanation": "按从小到大依次穿针合并两个有序链表。"
+      },
+      {
+        "input": "0 0",
+        "output": "EMPTY",
+        "explanation": "两条链表均为空，输出 EMPTY。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "3 3\n1 2 4\n1 3 4",
+        "output": "1 1 2 3 4 4"
+      },
+      {
+        "input": "0 0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "0 1\n\n0",
+        "output": "0"
+      },
+      {
+        "input": "3 0\n-5 0 5",
+        "output": "-5 0 5"
+      },
+      {
+        "input": "3 4\n1 5 9\n2 3 6 10",
+        "output": "1 2 3 5 6 9 10"
+      }
+    ],
+    "hint_text": "用栈上实体 `ListNode dummy(0)` 钉在表头 + `ListNode* tail = &dummy` 不断往后接较小的节点，最后一把挂上剩余尾巴。",
+    "solution_intuition": "### 核心骨架：`dummy + tail`（整个链表专题最常用的拼接模板！）\n拼新链表时绝对别去特判“第一个节点是谁”，直接请出黄金搭档：\n- **`ListNode dummy(0);`**：栈上建一个真实存在的哑节点保镖，死死钉在表头不动，最后直接 `return dummy.next;`；\n- **`ListNode* tail = &dummy;`**：尾指针，永远指向当前已拼好链表的最后一个节点。\n\n### 3 个最容易踩的 C++ 坑\n1. **严禁写野指针 `ListNode* cur; cur->val = ...;`**：指针只是门牌号不是房子，本题直接复用现成节点指针即可，根本不用 `new`。\n2. **循环条件是 `while (l1 && l2)`**（用 `&&` 保证两条都非空才能比大小），谁小（`<=`）先接谁，接完别忘了 `tail = tail->next;`！\n3. **收尾 1 行搞定**：链表剩下的那半截本身就已经串好且有序，直接 `tail->next = l1 ? l1 : l2;` 一把接上整条尾巴！\n\n这套 `dummy + tail` 骨架在后面的 **2. 两数相加**、**148. 排序链表**、**23. 合并 K 个升序链表** 里会反复直接复用！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    ListNode(int x) : val(x), next(nullptr) {}\n};\n\nListNode* buildList(int n) {\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    for (int i = 0; i < n; i++) {\n        int x;\n        cin >> x;\n        tail->next = new ListNode(x);\n        tail = tail->next;\n    }\n    return dummy.next;\n}\n\nListNode* mergeTwoLists(ListNode* l1, ListNode* l2) {\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    while (l1 && l2) {\n        if (l1->val <= l2->val) {\n            tail->next = l1;\n            l1 = l1->next;\n        } else {\n            tail->next = l2;\n            l2 = l2->next;\n        }\n        tail = tail->next;\n    }\n    tail->next = l1 ? l1 : l2;\n    return dummy.next;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n, m;\n    if (!(cin >> n >> m)) return 0;\n    ListNode* l1 = buildList(n);\n    ListNode* l2 = buildList(m);\n    ListNode* head = mergeTwoLists(l1, l2);\n    if (!head) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    for (ListNode* p = head; p != nullptr; p = p->next) {\n        if (p != head) cout << ' ';\n        cout << p->val;\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-2",
+    "lc_num": 2,
+    "order_idx": 28,
+    "title": "两数相加",
+    "category": "链表",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "链表",
+      "模拟",
+      "进位",
+      "哑节点"
+    ],
+    "statement": "给你两个**非空**的单链表，表示两个非负整数。它们每位数字都是按照**逆序**的方式存储的（个位在表头），并且每个节点只能存储一位数字（`0~9`）。\n\n请你将两个数相加，并以相同逆序单链表的形式输出表示和的各位数字。",
+    "input_format": "第一行两个正整数 `n m`，分别表示两个数字链表的长度。\n第二行 `n` 个空格分隔的个位到高位的数字（`0~9`）。\n第三行 `m` 个空格分隔的个位到高位的数字（`0~9`）。",
+    "output_format": "一行输出相加结果按逆序排列的各位数字，空格分隔。",
+    "constraints_text": "1 <= n, m <= 100；0 <= Node.val <= 9；除数字 0 本身外，输入整数不含前导零。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "3 3\n2 4 3\n5 6 4",
+        "output": "7 0 8",
+        "explanation": "342 + 465 = 807，逆序输出为 7 0 8。"
+      },
+      {
+        "input": "7 4\n9 9 9 9 9 9 9\n9 9 9 9",
+        "output": "8 9 9 9 0 0 0 1",
+        "explanation": "9999999 + 9999 = 10009998，逆序输出为 8 9 9 9 0 0 0 1。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "3 3\n2 4 3\n5 6 4",
+        "output": "7 0 8"
+      },
+      {
+        "input": "7 4\n9 9 9 9 9 9 9\n9 9 9 9",
+        "output": "8 9 9 9 0 0 0 1"
+      },
+      {
+        "input": "1 1\n0\n0",
+        "output": "0"
+      },
+      {
+        "input": "1 3\n5\n5 9 9",
+        "output": "0 0 0 1"
+      },
+      {
+        "input": "4 2\n1 8 0 2\n9 1",
+        "output": "0 0 1 2"
+      }
+    ],
+    "hint_text": "直接套用 `dummy + tail` 模板，把循环条件写成 `while (l1 || l2 || carry)`，连最高位多出来的进位 1 都自动处理好了。",
+    "solution_intuition": "### 核心直觉：小学竖式加法 + `dummy + tail` 一把梭\n链表已经贴心地把**个位放在最前面**，所以直接从头往后模拟竖式加法即可，根本不用先转成 `long long`（节点最多 100 位，`long long` 早爆了！）。\n\n最优雅的写法只有 1 个循环：**`while (l1 || l2 || carry)`**：\n- 只要 `l1` 没走完、或 `l2` 没走完、或手里还攥着进位 `carry != 0`，就继续造新节点！\n- 设 `int sum = carry;`，如果 `l1` 非空就 `sum += l1->val; l1 = l1->next;`，如果 `l2` 非空就 `sum += l2->val; l2 = l2->next;`；\n- 当前位写 `sum % 10`，新进位更新为 `carry = sum / 10`，用 `tail->next = new ListNode(sum % 10); tail = tail->next;` 挂上去。\n\n### 常见避坑点\n- 千万别忘了 `|| carry`！像 `5 + 995 = 1000` 这种最高位进出新的一位，靠 `|| carry` 自动多循环一次补上节点 `1`，零额外特判！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    ListNode(int x) : val(x), next(nullptr) {}\n};\n\nListNode* buildList(int n) {\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    for (int i = 0; i < n; i++) {\n        int x;\n        cin >> x;\n        tail->next = new ListNode(x);\n        tail = tail->next;\n    }\n    return dummy.next;\n}\n\nListNode* addTwoNumbers(ListNode* l1, ListNode* l2) {\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    int carry = 0;\n    while (l1 || l2 || carry) {\n        int sum = carry;\n        if (l1) {\n            sum += l1->val;\n            l1 = l1->next;\n        }\n        if (l2) {\n            sum += l2->val;\n            l2 = l2->next;\n        }\n        carry = sum / 10;\n        tail->next = new ListNode(sum % 10);\n        tail = tail->next;\n    }\n    return dummy.next;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n, m;\n    if (!(cin >> n >> m)) return 0;\n    ListNode* l1 = buildList(n);\n    ListNode* l2 = buildList(m);\n    ListNode* head = addTwoNumbers(l1, l2);\n    for (ListNode* p = head; p != nullptr; p = p->next) {\n        if (p != head) cout << ' ';\n        cout << p->val;\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-19",
+    "lc_num": 19,
+    "order_idx": 29,
+    "title": "删除链表的倒数第 N 个结点",
+    "category": "链表",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "链表",
+      "快慢指针",
+      "哑节点"
+    ],
+    "statement": "给你一个单链表，请你删除链表的**倒数第 `k` 个结点**，并且输出删除后的链表。\n\n进阶：请尝试只使用**一趟扫描**实现。",
+    "input_format": "第一行两个正整数 `len k`，分别表示链表长度和要删除的倒数位置（1-indexed）。\n第二行包含 `len` 个用空格分隔的整数。",
+    "output_format": "一行输出删除指定节点后的剩余链表值，空格分隔；若删除后链表为空，输出 `EMPTY`。",
+    "constraints_text": "1 <= len <= 10^4；1 <= k <= len；-10^5 <= Node.val <= 10^5。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "5 2\n1 2 3 4 5",
+        "output": "1 2 3 5",
+        "explanation": "倒数第 2 个节点是 4，删除后得到 1 2 3 5。"
+      },
+      {
+        "input": "1 1\n1",
+        "output": "EMPTY",
+        "explanation": "删除唯一节点后链表为空，输出 EMPTY。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "5 2\n1 2 3 4 5",
+        "output": "1 2 3 5"
+      },
+      {
+        "input": "1 1\n1",
+        "output": "EMPTY"
+      },
+      {
+        "input": "2 1\n1 2",
+        "output": "1"
+      },
+      {
+        "input": "2 2\n1 2",
+        "output": "2"
+      },
+      {
+        "input": "4 4\n10 20 30 40",
+        "output": "20 30 40"
+      }
+    ],
+    "hint_text": "想删掉某个节点，指针必须停在它的「前一个位置」；加上 `dummy` 保镖后，哪怕删的是头节点也有前驱！",
+    "solution_intuition": "### 核心直觉：`dummy` 保镖 + 快慢指针「尺子法」\n删除链表节点的铁律：**只要可能删掉头节点，立刻请出 `ListNode dummy(0, head);` 当保镖！** 这样头节点前面也有了前驱，彻底消灭特判。\n\n接着把 `fast` 和 `slow` 想象成一把长度固定为 `k` 的尺子：\n1. 两人都站在 `&dummy` 起点；\n2. 先让 `fast` 往前拉出距离：走 `k` 步（`while (k--) fast = fast->next;`）；\n3. 两人同步每次走 1 步，直到 **`fast->next == nullptr`**（`fast` 踩在最后一个节点上）；\n4. 此时 `slow` 距离末尾正好隔着 `k` 步，稳稳停在**倒数第 `k` 个节点的前驱位置**！直接 `slow->next = slow->next->next;` 摘掉目标节点，返回 `dummy.next`！\n\n### 常见避坑点\n- 验算边界：假设 `len = 1, k = 1`（删头节点）：`fast` 从 `dummy` 走 1 步到节点 `1`，此时 `fast->next == nullptr`，第二个循环不执行，`slow` 仍在 `dummy`，执行 `dummy.next = nullptr`，返回空链表，严丝合缝！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    ListNode(int x, ListNode* nxt = nullptr) : val(x), next(nxt) {}\n};\n\nListNode* removeNthFromEnd(ListNode* head, int k) {\n    ListNode dummy(0, head);\n    ListNode* fast = &dummy;\n    ListNode* slow = &dummy;\n    for (int i = 0; i < k; i++) {\n        fast = fast->next;\n    }\n    while (fast->next != nullptr) {\n        fast = fast->next;\n        slow = slow->next;\n    }\n    ListNode* del = slow->next;\n    slow->next = del->next;\n    delete del;\n    return dummy.next;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int len, k;\n    if (!(cin >> len >> k)) return 0;\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    for (int i = 0; i < len; i++) {\n        int x;\n        cin >> x;\n        tail->next = new ListNode(x);\n        tail = tail->next;\n    }\n    ListNode* head = removeNthFromEnd(dummy.next, k);\n    if (!head) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    for (ListNode* p = head; p != nullptr; p = p->next) {\n        if (p != head) cout << ' ';\n        cout << p->val;\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-24",
+    "lc_num": 24,
+    "order_idx": 30,
+    "title": "两两交换链表中的节点",
+    "category": "链表",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "链表",
+      "递归",
+      "哑节点"
+    ],
+    "statement": "给你一个单链表，两两交换其中相邻的节点，并输出交换后的链表。\n\n你必须在不修改节点内部的值的情况下完成本题（即只能进行节点指针的交换）。",
+    "input_format": "第一行一个非负整数 `n`，表示链表长度。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的整数。",
+    "output_format": "一行输出两两交换后的链表节点值，空格分隔；若链表为空（`n = 0`），输出 `EMPTY`。",
+    "constraints_text": "0 <= n <= 1000；-10^5 <= Node.val <= 10^5。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "4\n1 2 3 4",
+        "output": "2 1 4 3",
+        "explanation": "(1,2) 交换为 (2,1)，(3,4) 交换为 (4,3)。"
+      },
+      {
+        "input": "3\n1 2 3",
+        "output": "2 1 3",
+        "explanation": "最后节点 3 落单，保持不动。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "4\n1 2 3 4",
+        "output": "2 1 4 3"
+      },
+      {
+        "input": "3\n1 2 3",
+        "output": "2 1 3"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "1\n99",
+        "output": "99"
+      },
+      {
+        "input": "6\n1 2 3 4 5 6",
+        "output": "2 1 4 3 6 5"
+      }
+    ],
+    "hint_text": "切掉最前面一对 `[a -> b]`，剩下的整段是完全一样的子问题；或者用 `dummy` 迭代每次操作 `pre -> a -> b`。",
+    "solution_intuition": "### 思路一：递归「外包合同 + 局部视角」（理解链表递归的绝佳入口！）\n永远把传进来的 `head` 当作整条链表的头，完全不管前面有谁。给 `swapPairs(head)` 签好合同：**把以 `head` 开头的整条链表两两换好，并返回新表头！**\n1. **凑不够一对就停**：`if (!head || !head->next) return head;`\n2. **拿出手里的 3 块积木**：`a = head`，`b = head->next`，把后面那一长串甩锅给外包：`ListNode* rest = swapPairs(b->next);`\n3. **拼好交差**：换完后 `a` 在后面接尾巴 `a->next = rest;`，`b` 站到前面 `b->next = a;`，返回新表头 `b`！\n\n### 思路二：迭代版（`O(1)` 空间，`dummy` 三步穿针）\n标程给出的是面试同样高频的 `O(1)` 空间迭代写法：`pre` 站在当前一对的前面，只要 `pre->next && pre->next->next`：\n- 记 `a = pre->next`，`b = a->next`；\n- 三步改线：`pre->next = b; a->next = b->next; b->next = a;`；\n- `pre = a;`（`a` 已经到了这一对的尾巴，正好是下一对的前驱！）。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    ListNode(int x, ListNode* nxt = nullptr) : val(x), next(nxt) {}\n};\n\nListNode* swapPairs(ListNode* head) {\n    ListNode dummy(0, head);\n    ListNode* pre = &dummy;\n    while (pre->next && pre->next->next) {\n        ListNode* a = pre->next;\n        ListNode* b = a->next;\n        pre->next = b;\n        a->next = b->next;\n        b->next = a;\n        pre = a;\n    }\n    return dummy.next;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    for (int i = 0; i < n; i++) {\n        int x;\n        cin >> x;\n        tail->next = new ListNode(x);\n        tail = tail->next;\n    }\n    ListNode* head = swapPairs(dummy.next);\n    if (!head) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    for (ListNode* p = head; p != nullptr; p = p->next) {\n        if (p != head) cout << ' ';\n        cout << p->val;\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-25",
+    "lc_num": 25,
+    "order_idx": 31,
+    "title": "K 个一组翻转链表",
+    "category": "链表",
+    "difficulty": "困难",
+    "source": "hot100",
+    "is_must_memorize": true,
+    "tags": [
+      "链表",
+      "反转",
+      "模拟",
+      "递归"
+    ],
+    "statement": "给你链表的头节点 `head`，每 `k` 个节点一组进行翻转，请你输出修改后的链表。\n\n`k` 是一个正整数，它的值小于或等于链表的长度（若链表为空则输出 `EMPTY`）。如果节点总数不是 `k` 的整数倍，那么请将最后剩余的节点保持原有顺序。\n\n要求不能只是单纯改变节点内部的值，而是实际进行节点指针交换。",
+    "input_format": "第一行两个整数 `n k`，分别表示链表长度和每组翻转的节点数。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的整数。",
+    "output_format": "一行输出翻转后的链表节点值，空格分隔；若 `n = 0`，输出 `EMPTY`。",
+    "constraints_text": "0 <= n <= 5000；1 <= k <= max(1, n)；-10^5 <= Node.val <= 10^5；进阶要求 O(1) 额外空间。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "5 2\n1 2 3 4 5",
+        "output": "2 1 4 3 5",
+        "explanation": "[1,2] 和 [3,4] 分别翻转，最后剩余 [5] 不足 2 个保持原序。"
+      },
+      {
+        "input": "5 3\n1 2 3 4 5",
+        "output": "3 2 1 4 5",
+        "explanation": "[1,2,3] 翻转为 [3,2,1]，剩余 [4,5] 不足 3 个保持原序。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "5 2\n1 2 3 4 5",
+        "output": "2 1 4 3 5"
+      },
+      {
+        "input": "5 3\n1 2 3 4 5",
+        "output": "3 2 1 4 5"
+      },
+      {
+        "input": "5 1\n1 2 3 4 5",
+        "output": "1 2 3 4 5"
+      },
+      {
+        "input": "6 3\n1 2 3 4 5 6",
+        "output": "3 2 1 6 5 4"
+      },
+      {
+        "input": "4 4\n10 20 30 40",
+        "output": "40 30 20 10"
+      },
+      {
+        "input": "0 1",
+        "output": "EMPTY"
+      }
+    ],
+    "hint_text": "K 个一组翻转 = 24 题（两两交换把 2 换成 k）+ 206 题（存、掰、移、移），记住当前组原来的 `head` 翻完后会变成尾巴！",
+    "solution_intuition": "### 核心拆解：两块老积木拼成一道 Hard！\n> **K 个一组翻转 = 24 题两两交换（把 2 换成 k） + 206 题反转链表（存、掰、移、移）**\n\n### 思路一：递归版（最容易一次写对）\n1. **探路凑满 `k` 个**：`tail` 从 `head` 往后走 `k` 步；如果中途撞到 `nullptr`，说明不足 `k` 个，直接 `return head;` 原样保留！\n   - 注意：走完 `k` 步后，`tail` 停在**下一组的头节点**（也就是半开区间 `[head, tail)` 刚好是当前这 `k` 个节点！）。\n2. **对 `[head, tail)` 执行「存、掰、移、移」**：循环条件 `while (cur != tail)`，翻完后 `pre` 是当前组的新头，而**原来的 `head` 已经变成了当前组的尾巴**！\n3. **接上下一组**：`head->next = reverseKGroup(tail, k);` —— 很多同学容易迷糊为什么传 `tail`：因为 `tail` 压根没被翻转，它一直是**下一组的真正头节点**！最后返回新头 `pre`。\n\n### 思路二：面试满分 `O(1)` 空间迭代版（标程采用）\n用 `dummy` 守在表头，`groupPrev` 永远指向上一组的尾巴：\n1. 从 `groupPrev` 往后探 `k` 步找到当前组第 `k` 个节点 `kth`（走不到说明不够 `k` 个，直接结束）；\n2. 记 `groupNext = kth->next`，对 `[groupPrev->next, groupNext)` 做「存、掰、移、移」，且初始 `pre = groupNext`（省去单独接尾一步！）；\n3. `oldHead = groupPrev->next` 成了新尾巴，`groupPrev->next = kth;` 接上新头，然后 `groupPrev = oldHead;` 推进到下一组！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    ListNode(int x, ListNode* nxt = nullptr) : val(x), next(nxt) {}\n};\n\nListNode* reverseKGroup(ListNode* head, int k) {\n    if (!head || k <= 1) return head;\n    ListNode dummy(0, head);\n    ListNode* groupPrev = &dummy;\n    while (true) {\n        ListNode* kth = groupPrev;\n        for (int i = 0; i < k && kth; i++) {\n            kth = kth->next;\n        }\n        if (!kth) break;\n        ListNode* groupNext = kth->next;\n        ListNode* oldHead = groupPrev->next;\n        ListNode* pre = groupNext;\n        ListNode* cur = oldHead;\n        while (cur != groupNext) {\n            ListNode* nxt = cur->next;\n            cur->next = pre;\n            pre = cur;\n            cur = nxt;\n        }\n        groupPrev->next = kth;\n        groupPrev = oldHead;\n    }\n    return dummy.next;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n, k;\n    if (!(cin >> n >> k)) return 0;\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    for (int i = 0; i < n; i++) {\n        int x;\n        cin >> x;\n        tail->next = new ListNode(x);\n        tail = tail->next;\n    }\n    ListNode* head = reverseKGroup(dummy.next, k);\n    if (!head) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    for (ListNode* p = head; p != nullptr; p = p->next) {\n        if (p != head) cout << ' ';\n        cout << p->val;\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-138",
+    "lc_num": 138,
+    "order_idx": 32,
+    "title": "随机链表的复制",
+    "category": "链表",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": true,
+    "tags": [
+      "链表",
+      "哈希表",
+      "深拷贝",
+      "影分身"
+    ],
+    "statement": "给你一个长度为 `n` 的链表，每个节点除了 `next` 指针外，还包含一个额外增加的随机指针 `random`，该指针可以指向链表中的任何节点（包括自己）或空节点 `nullptr`。\n\n请你构造这个链表的**深拷贝（完全克隆）**：所有新节点都必须重新分配内存，且新链表中每个节点的 `next` 和 `random` 指针都必须指向**新链表中对应的节点**（不能指回原链表）。",
+    "input_format": "第一行一个非负整数 `n`，表示链表节点数。\n接下来 `n` 行，第 `i` 行（0-indexed）包含两个整数 `val randIdx`：`val` 为第 `i` 个节点的值，`randIdx` 为其 `random` 指针指向的节点下标（`-1` 表示指向 `nullptr`）。",
+    "output_format": "若 `n = 0`，输出 `EMPTY`。\n否则输出深拷贝后新链表的 `n` 行描述，每行输出 `val randIdx`（按新链表节点指针实际指向的新下标输出，`-1` 表示 `nullptr`）。",
+    "constraints_text": "0 <= n <= 1000；-10^4 <= val <= 10^4；-1 <= randIdx < n。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "5\n7 -1\n13 0\n11 4\n10 2\n1 0",
+        "output": "7 -1\n13 0\n11 4\n10 2\n1 0",
+        "explanation": "深拷贝后每个新节点的 val 和在新链表中对应的 random 指向下标与原链表完全同构。"
+      },
+      {
+        "input": "2\n1 1\n2 1",
+        "output": "1 1\n2 1",
+        "explanation": "节点 0 和节点 1 的 random 都指向新链表中的节点 1（包含自环 random）。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "5\n7 -1\n13 0\n11 4\n10 2\n1 0",
+        "output": "7 -1\n13 0\n11 4\n10 2\n1 0"
+      },
+      {
+        "input": "2\n1 1\n2 1",
+        "output": "1 1\n2 1"
+      },
+      {
+        "input": "3\n3 -1\n3 0\n3 -1",
+        "output": "3 -1\n3 0\n3 -1"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "1\n42 0",
+        "output": "42 0"
+      }
+    ],
+    "hint_text": "为什么边走边复制行不通？因为当前节点的 `random` 可能指向后面还没 `new` 出来的节点！试试「哈希表两趟」或「影分身插在本体后面」。",
+    "solution_intuition": "### 卡点在哪里？\n走到第 1 个节点 `A` 时，`A->random` 可能指向第 5 个节点 `E`——此时新的 `E'` 还没 `new` 出来，而且你手里只有老地址 `E`，不知道新地址 `E'` 在哪！\n\n### 方法一：哈希表两趟法（最直观，10 行秒杀，面试先写这个！）\n1. **第 1 趟（先把所有新节点全造出来）**：用 `unordered_map<Node*, Node*> mp;` 登记 **`老节点 -> 新节点`** 映射：`mp[cur] = new Node(cur->val);`\n2. **第 2 趟（所有新节点都出生了，照着老关系连线）**：\n   - `mp[cur]->next = mp[cur->next];`\n   - `mp[cur]->random = mp[cur->random];`\n   *(C++ 小福利：`mp[nullptr]` 默认正好返回 `nullptr`，连空指针特判都省了！)*\n\n### 方法二：影分身法（面试官追问 `O(1)` 额外空间必杀技，标程演示此版！）\n不用哈希表怎么靠老节点 `cur` 瞬间找到新节点？**直接把每个新节点插在老节点的紧后面！**\n1. **插分身**：`A -> B -> C` 变成 `A -> A' -> B -> B' -> C -> C'`（`cur` 的克隆体永远是 `cur->next`）。\n2. **抄 `random`**：若 `cur->random` 非空，则 `cur->next->random = cur->random->next;`（分身的 random = 本体的 random 的分身！）。\n3. **拆双链**：把老链表恢复原样，同时用 `dummy + tail` 把新链表串出来返回！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct Node {\n    int val;\n    Node* next;\n    Node* random;\n    Node(int x) : val(x), next(nullptr), random(nullptr) {}\n};\n\nNode* copyRandomList(Node* head) {\n    if (!head) return nullptr;\n    for (Node* cur = head; cur != nullptr; cur = cur->next->next) {\n        Node* copy = new Node(cur->val);\n        copy->next = cur->next;\n        cur->next = copy;\n    }\n    for (Node* cur = head; cur != nullptr; cur = cur->next->next) {\n        if (cur->random != nullptr) {\n            cur->next->random = cur->random->next;\n        }\n    }\n    Node dummy(0);\n    Node* tail = &dummy;\n    for (Node* cur = head; cur != nullptr; cur = cur->next) {\n        Node* copy = cur->next;\n        cur->next = copy->next;\n        tail->next = copy;\n        tail = copy;\n    }\n    tail->next = nullptr;\n    return dummy.next;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    if (n == 0) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    vector<Node*> orig(n, nullptr);\n    vector<int> randIdx(n, -1);\n    for (int i = 0; i < n; i++) {\n        int v, r;\n        cin >> v >> r;\n        orig[i] = new Node(v);\n        randIdx[i] = r;\n        if (i > 0) orig[i - 1]->next = orig[i];\n    }\n    for (int i = 0; i < n; i++) {\n        if (randIdx[i] >= 0 && randIdx[i] < n) {\n            orig[i]->random = orig[randIdx[i]];\n        }\n    }\n\n    Node* copiedHead = copyRandomList(orig[0]);\n    unordered_map<Node*, int> newIndex;\n    int idx = 0;\n    for (Node* p = copiedHead; p != nullptr; p = p->next) {\n        newIndex[p] = idx++;\n    }\n    for (Node* p = copiedHead; p != nullptr; p = p->next) {\n        int r = (p->random != nullptr) ? newIndex[p->random] : -1;\n        cout << p->val << ' ' << r << '\\n';\n    }\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-148",
+    "lc_num": 148,
+    "order_idx": 33,
+    "title": "排序链表",
+    "category": "链表",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": true,
+    "tags": [
+      "链表",
+      "归并排序",
+      "分治",
+      "快慢指针"
+    ],
+    "statement": "给你链表的头节点 `head`，请将其按**升序**排列并返回排序后的链表。\n\n进阶：请使用 `O(n log n)` 时间复杂度排序链表，并尝试理解 `O(1)` 额外空间的自底向上归并做法。",
+    "input_format": "第一行一个非负整数 `n`，表示链表长度。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的整数。",
+    "output_format": "一行输出升序排列后的链表节点值，空格分隔；若 `n = 0`，输出 `EMPTY`。",
+    "constraints_text": "0 <= n <= 5 * 10^4；-10^5 <= Node.val <= 10^5。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "4\n4 2 1 3",
+        "output": "1 2 3 4",
+        "explanation": "4->2->1->3 归并排序后为 1->2->3->4。"
+      },
+      {
+        "input": "5\n-1 5 3 4 0",
+        "output": "-1 0 3 4 5",
+        "explanation": "包含负数的链表升序排列结果。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "4\n4 2 1 3",
+        "output": "1 2 3 4"
+      },
+      {
+        "input": "5\n-1 5 3 4 0",
+        "output": "-1 0 3 4 5"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "1\n7",
+        "output": "7"
+      },
+      {
+        "input": "2\n2 1",
+        "output": "1 2"
+      },
+      {
+        "input": "7\n5 5 1 9 -3 2 1",
+        "output": "-3 1 1 2 5 5 9"
+      }
+    ],
+    "hint_text": "链表最天然的 `O(n log n)` 排序是归并排序：快慢指针找中点断链 + 21 题合并两个有序链表！注意 2 个节点时千万别死循环。",
+    "solution_intuition": "### 思路一：自顶向下递归归并（`O(n log n)` 时间、`O(log n)` 栈空间，面试最稳妥！）\n只需要拼装两个早已滚瓜烂熟的积木：**快慢指针找中点断链** + **21 题 `mergeTwoLists`（`dummy + tail`）**：\n1. **终止条件**：`if (!head || !head->next) return head;`（0 个或 1 个节点天然有序）。\n2. **快慢指针找中点并一刀切断（核心避坑！）**：\n   - **必须写 `ListNode* slow = head; ListNode* fast = head->next;`**！\n   - 为什么 `fast` 要领先一步？试试只剩 2 个节点 `4 -> 2`：如果 `fast = head`，`slow` 会走到 `2`，断链后左边还是 `4 -> 2`、右边是空，直接**无限递归爆栈**！让 `fast = head->next`，`slow` 停在 `4`，稳稳切出 `[4]` 和 `[2]`！\n   - 记 `mid = slow->next; slow->next = nullptr;` 咔嚓断链！\n3. **分治合并**：`return mergeTwoLists(sortList(head), sortList(mid));`。\n\n### 思路二：进阶 `O(1)` 空间自底向上归并（「切蛋糕 `split` + 合蛋糕 `merge`」）\n面试官追问怎么把递归栈的 `O(log n)` 也省掉时：先数总长度 `n`，再用步长 `step = 1, 2, 4, 8 ...` 迭代两两合并，拆出两个小工具函数 `split(head, step)`（切前 `step` 个并返回剩余头）和 `merge(l1, l2)`（返回 `{新头, 新尾}`），主循环清爽到只有 10 行！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    ListNode(int x) : val(x), next(nullptr) {}\n};\n\nListNode* mergeTwoLists(ListNode* l1, ListNode* l2) {\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    while (l1 && l2) {\n        if (l1->val <= l2->val) {\n            tail->next = l1;\n            l1 = l1->next;\n        } else {\n            tail->next = l2;\n            l2 = l2->next;\n        }\n        tail = tail->next;\n    }\n    tail->next = l1 ? l1 : l2;\n    return dummy.next;\n}\n\nListNode* sortList(ListNode* head) {\n    if (!head || !head->next) return head;\n    ListNode* slow = head;\n    ListNode* fast = head->next;\n    while (fast && fast->next) {\n        slow = slow->next;\n        fast = fast->next->next;\n    }\n    ListNode* rightHead = slow->next;\n    slow->next = nullptr;\n    ListNode* leftSorted = sortList(head);\n    ListNode* rightSorted = sortList(rightHead);\n    return mergeTwoLists(leftSorted, rightSorted);\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    for (int i = 0; i < n; i++) {\n        int x;\n        cin >> x;\n        tail->next = new ListNode(x);\n        tail = tail->next;\n    }\n    ListNode* head = sortList(dummy.next);\n    if (!head) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    for (ListNode* p = head; p != nullptr; p = p->next) {\n        if (p != head) cout << ' ';\n        cout << p->val;\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-23",
+    "lc_num": 23,
+    "order_idx": 34,
+    "title": "合并 K 个升序链表",
+    "category": "链表",
+    "difficulty": "困难",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "链表",
+      "分治",
+      "堆",
+      "归并"
+    ],
+    "statement": "给你一个链表数组，包含 `k` 条已经按升序排列的单链表。请你将所有链表合并到一个升序链表中，并输出合并后的结果。",
+    "input_format": "第一行一个非负整数 `k`，表示链表条数。\n接下来 `k` 行，每行先给出一个非负整数 `len`，表示该条链表的节点数，随后跟着 `len` 个升序整数（空格分隔）。",
+    "output_format": "一行输出合并后的升序链表各节点值，空格分隔；若所有链表均为空（或 `k = 0`），输出 `EMPTY`。",
+    "constraints_text": "0 <= k <= 10^4；所有链表的总节点数 N <= 10^5；-10^4 <= Node.val <= 10^4。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "3\n3 1 4 5\n3 1 3 4\n2 2 6",
+        "output": "1 1 2 3 4 4 5 6",
+        "explanation": "三条升序链表 [1,4,5]、[1,3,4]、[2,6] 合并为一个升序链表。"
+      },
+      {
+        "input": "2\n0\n0",
+        "output": "EMPTY",
+        "explanation": "两条链表均为空，输出 EMPTY。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "3\n3 1 4 5\n3 1 3 4\n2 2 6",
+        "output": "1 1 2 3 4 4 5 6"
+      },
+      {
+        "input": "2\n0\n0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "4\n0\n2 -5 10\n0\n3 -10 0 10",
+        "output": "-10 -5 0 10 10"
+      },
+      {
+        "input": "1\n4 1 2 3 4",
+        "output": "1 2 3 4"
+      }
+    ],
+    "hint_text": "一条条顺序合并是 O(Nk)，把 K 条链表像淘汰赛一样两两分治归并，或用大小为 K 的小顶堆，就能压到 O(N log K)！",
+    "solution_intuition": "### 思路一：闭区间 `[l, r]` 分治归并（复用 21 题，写起来最干净！）\n如果第 1 条和第 2 条合，再和第 3 条合……前面的节点会被反复扫描 `k` 次，总耗时 `O(Nk)`。\n改成**淘汰赛两两对决**：\n- 闭区间 `mergeRange(lists, l, r)`：\n  - `if (l > r) return nullptr;`（空区间停）；\n  - `if (l == r) return lists[l];`（只剩 1 条链不用再劈，直接返回自己！）；\n  - `mid = l + (r - l) / 2`，把左半区 `[l, mid]` 和右半区 `[mid + 1, r]` 各自合完，最后调用 21 题的 `mergeTwoLists(left, right)`！\n- 主函数传入 `(lists, 0, k - 1)`，总共有 `log k` 轮，每轮总扫描 `N` 个节点，时间 **`O(N log k)`**！\n\n### 思路二：小顶堆（`priority_queue`）视角\n把 `k` 条非空链表的当前头节点全丢进小顶堆，每次弹出最小的那个节点接到 `dummy + tail` 上，如果它后面还有 `next` 就把 `next` 压回堆里；时间同样 `O(N log k)`，堆大小 `O(k)`。面试时两者任选，分治版不用写自定义比较器，极不易翻车！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    ListNode(int x) : val(x), next(nullptr) {}\n};\n\nListNode* mergeTwoLists(ListNode* l1, ListNode* l2) {\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    while (l1 && l2) {\n        if (l1->val <= l2->val) {\n            tail->next = l1;\n            l1 = l1->next;\n        } else {\n            tail->next = l2;\n            l2 = l2->next;\n        }\n        tail = tail->next;\n    }\n    tail->next = l1 ? l1 : l2;\n    return dummy.next;\n}\n\nListNode* mergeRange(vector<ListNode*>& lists, int l, int r) {\n    if (l > r) return nullptr;\n    if (l == r) return lists[l];\n    int mid = l + (r - l) / 2;\n    ListNode* left = mergeRange(lists, l, mid);\n    ListNode* right = mergeRange(lists, mid + 1, r);\n    return mergeTwoLists(left, right);\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int k;\n    if (!(cin >> k)) return 0;\n    vector<ListNode*> lists(k, nullptr);\n    for (int i = 0; i < k; i++) {\n        int len;\n        cin >> len;\n        ListNode dummy(0);\n        ListNode* tail = &dummy;\n        for (int j = 0; j < len; j++) {\n            int x;\n            cin >> x;\n            tail->next = new ListNode(x);\n            tail = tail->next;\n        }\n        lists[i] = dummy.next;\n    }\n\n    ListNode* head = mergeRange(lists, 0, k - 1);\n    if (!head) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    for (ListNode* p = head; p != nullptr; p = p->next) {\n        if (p != head) cout << ' ';\n        cout << p->val;\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-146",
+    "lc_num": 146,
+    "order_idx": 35,
+    "title": "LRU 缓存",
+    "category": "链表",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": true,
+    "tags": [
+      "链表",
+      "双向链表",
+      "哈希表",
+      "数据结构设计"
+    ],
+    "statement": "请你设计并实现一个满足 **LRU（最近最少使用）缓存** 约束的数据结构，要求 `get` 和 `put` 操作均以 **`O(1)` 平均时间复杂度**运行：\n\n- `get k`：如果关键字 `k` 存在于缓存中，返回关键字的值，并将其标记为**最近使用**；否则返回 `-1`。\n- `put k v`：如果关键字 `k` 已经存在，更新其值为 `v` 并标记为**最近使用**；若不存在，则插入键值对 `(k, v)`。如果插入后缓存数量超过容量 `capacity`，逐出**最久未使用**的关键字。",
+    "input_format": "第一行两个正整数 `capacity q`，分别表示缓存容量和操作总数。\n接下来 `q` 行，每行是一条操作，格式为 `put k v` 或 `get k`。",
+    "output_format": "对于每条 `get k` 操作，单独输出一行查询结果（整数，不存在则输出 `-1`）。",
+    "constraints_text": "1 <= capacity <= 3000；1 <= q <= 2 * 10^5；0 <= k <= 10^4；0 <= v <= 10^5。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "2 9\nput 1 1\nput 2 2\nget 1\nput 3 3\nget 2\nput 4 4\nget 1\nget 3\nget 4",
+        "output": "1\n-1\n-1\n3\n4",
+        "explanation": "get 1 后 key=1 变新、key=2 最旧；put 3 淘汰 2；put 4 淘汰 1；最终只剩 3 和 4。"
+      },
+      {
+        "input": "1 5\nput 2 1\nget 2\nput 3 2\nget 2\nget 3",
+        "output": "1\n-1\n2",
+        "explanation": "容量为 1 时，每次插入新 key 都会淘汰旧 key。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "2 9\nput 1 1\nput 2 2\nget 1\nput 3 3\nget 2\nput 4 4\nget 1\nget 3\nget 4",
+        "output": "1\n-1\n-1\n3\n4"
+      },
+      {
+        "input": "1 5\nput 2 1\nget 2\nput 3 2\nget 2\nget 3",
+        "output": "1\n-1\n2"
+      },
+      {
+        "input": "2 7\nput 1 10\nput 2 20\nput 1 100\nput 3 30\nget 2\nget 1\nget 3",
+        "output": "-1\n100\n30"
+      },
+      {
+        "input": "2 6\nget 1\nput 1 5\nput 1 6\nget 1\nput 2 7\nget 2",
+        "output": "-1\n6\n7"
+      },
+      {
+        "input": "3 10\nput 1 1\nput 2 2\nput 3 3\nget 1\nget 2\nput 4 4\nget 3\nget 1\nget 2\nget 4",
+        "output": "1\n2\n-1\n1\n2\n4"
+      }
+    ],
+    "hint_text": "「哈希表 + 双向链表（双哨兵书桌）」：哈希表管 O(1) 找书，双向链表管 O(1) 把书挪到桌顶和抽走桌底最老的书！",
+    "solution_intuition": "### 核心模型：「双哨兵书桌」+ 哈希表（面试高频 TOP 1 必背手搓题！）\n想象一张放满书的书桌，左边是最新刚看过的（`head` 后面），右边是落灰最久的（`tail` 前面）：\n- **哈希表 `unordered_map<int, Node*> mp`**：一秒定位书在哪（`O(1)` 查找）；\n- **双向链表 `head ⇄ ... ⇄ tail`**：请出左右两个**哑哨兵**守住两头，链表永远不为空，彻底消灭一切空指针特判！\n\n拆出 **3 个极简原子积木**，整个 LRU 瞬间变清晰：\n1. **`removeNode(x)`**（把书从原位抽走）：`x->prev->next = x->next; x->next->prev = x->prev;`\n2. **`addToHead(x)`**（把书插到 `head` 紧后面）：4 条线接好 `head ⇄ x ⇄ head->next`。\n3. **`moveToHead(x)`**（把书挪到最前面）：先 `removeNode(x)` 再 `addToHead(x)`！\n\n### 3 个实战高频翻车坑（务必刻进肌肉记忆！）\n1. **构造函数初始化**：`head->next = tail; tail->prev = head;`（千万别手滑把 `tail->prev` 敲成 `tail->next`！而且连线属于执行语句，必须写在构造函数 `{}` 里，不能直接写在 `class` 体外面）。\n2. **`put` 更新已存在的 `key` 时，必须调 `moveToHead(cur)`**！千万别调 `addToHead(cur)`，没先摘出来就硬往头插会瞬间把链表掰成自环死循环！\n3. **节点里必须同时存 `key` 和 `val`**：超容量淘汰 `victim = tail->prev` 时，必须靠 `victim->key` 去执行 **`mp.erase(victim->key)`**，不然哈希表里残留脏指针！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct DNode {\n    int key, val;\n    DNode* prev;\n    DNode* next;\n    DNode(int k = 0, int v = 0) : key(k), val(v), prev(nullptr), next(nullptr) {}\n};\n\nclass LRUCache {\n    int cap;\n    DNode* head;\n    DNode* tail;\n    unordered_map<int, DNode*> mp;\n\n    void removeNode(DNode* node) {\n        node->prev->next = node->next;\n        node->next->prev = node->prev;\n    }\n\n    void addToHead(DNode* node) {\n        node->next = head->next;\n        node->prev = head;\n        head->next->prev = node;\n        head->next = node;\n    }\n\n    void moveToHead(DNode* node) {\n        removeNode(node);\n        addToHead(node);\n    }\n\npublic:\n    LRUCache(int capacity) : cap(capacity) {\n        head = new DNode();\n        tail = new DNode();\n        head->next = tail;\n        tail->prev = head;\n    }\n\n    int get(int key) {\n        auto it = mp.find(key);\n        if (it == mp.end()) return -1;\n        DNode* node = it->second;\n        moveToHead(node);\n        return node->val;\n    }\n\n    void put(int key, int value) {\n        auto it = mp.find(key);\n        if (it != mp.end()) {\n            DNode* node = it->second;\n            node->val = value;\n            moveToHead(node);\n            return;\n        }\n        DNode* node = new DNode(key, value);\n        mp[key] = node;\n        addToHead(node);\n        if ((int)mp.size() > cap) {\n            DNode* victim = tail->prev;\n            removeNode(victim);\n            mp.erase(victim->key);\n            delete victim;\n        }\n    }\n};\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int capacity, q;\n    if (!(cin >> capacity >> q)) return 0;\n    LRUCache cache(capacity);\n    for (int i = 0; i < q; i++) {\n        string op;\n        cin >> op;\n        if (op == \"put\") {\n            int k, v;\n            cin >> k >> v;\n            cache.put(k, v);\n        } else if (op == \"get\") {\n            int k;\n            cin >> k;\n            cout << cache.get(k) << '\\n';\n        }\n    }\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-94",
+    "lc_num": 94,
+    "order_idx": 36,
+    "title": "二叉树的中序遍历",
+    "category": "二叉树",
+    "difficulty": "简单",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二叉树",
+      "中序遍历",
+      "DFS",
+      "栈"
+    ],
+    "statement": "给定一个二叉树的根节点 `root`，请你返回它的**中序遍历**（左子树 → 根节点 → 右子树）结果。",
+    "input_format": "第一行一个非负整数 `n`，表示层序序列化后的 token 个数（`n = 0` 表示空树）。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的层序遍历 token，其中 `null` 表示缺失的子节点，其余为节点整数值。",
+    "output_format": "一行输出中序遍历得到的节点值，空格分隔；若为空树，输出 `EMPTY`。",
+    "constraints_text": "0 <= 树中节点数 <= 10^4；-10^5 <= Node.val <= 10^5。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "4\n1 null 2 3",
+        "output": "1 3 2",
+        "explanation": "根为 1，无左子树，右孩子 2 的左孩子为 3；按「左-根-右」依次访问 1, 3, 2。"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY",
+        "explanation": "空树的中序遍历为空，输出 EMPTY。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "4\n1 null 2 3",
+        "output": "1 3 2"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "1\n1",
+        "output": "1"
+      },
+      {
+        "input": "7\n4 2 6 1 3 5 7",
+        "output": "1 2 3 4 5 6 7"
+      },
+      {
+        "input": "5\n1 2 null 3 null",
+        "output": "3 2 1"
+      }
+    ],
+    "hint_text": "递归写法只有 3 行（左 → 根 → 右）；进阶可以练一下用显式栈模拟「一路向左压栈，弹栈访问，转向右子树」。",
+    "solution_intuition": "### 核心直觉：二叉树遍历的第一块基石\n记住中序遍历的严格顺序：**左子树全部走完 → 访问当前节点 `root` → 走右子树**。\n\n### 两种写法都要熟\n1. **递归版（3 行秒杀）**：\n   - `if (!root) return;`\n   - `dfs(root->left); ans.push_back(root->val); dfs(root->right);`\n2. **显式栈迭代版（面试官追问“不用递归怎么写”必考！）**：\n   - 指针 `cur = root`，只要 `cur != nullptr || !stk.empty()`：\n   - 先一路向左狂压栈：`while (cur) { stk.push(cur); cur = cur->left; }`；\n   - 撞墙了就弹栈顶：`cur = stk.top(); stk.pop();`，收集 `cur->val`；\n   - 然后把舞台交给右子树：`cur = cur->right;`！\n\n*(后续的 **98. 验证二叉搜索树** 和 **230. BST 第 K 小元素**，本质上都是中序遍历的直接变体！)*",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildTree(const vector<string>& tokens) {\n    int n = (int)tokens.size();\n    if (n == 0 || tokens[0] == \"null\") return nullptr;\n    TreeNode* root = new TreeNode(stoi(tokens[0]));\n    queue<TreeNode*> q;\n    q.push(root);\n    int idx = 1;\n    while (!q.empty() && idx < n) {\n        TreeNode* cur = q.front();\n        q.pop();\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->left = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->left);\n        }\n        idx++;\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->right = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->right);\n        }\n        idx++;\n    }\n    return root;\n}\n\nvoid inorder(TreeNode* root, vector<int>& ans) {\n    if (!root) return;\n    inorder(root->left, ans);\n    ans.push_back(root->val);\n    inorder(root->right, ans);\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<string> tokens(n);\n    for (int i = 0; i < n; i++) cin >> tokens[i];\n    TreeNode* root = buildTree(tokens);\n    vector<int> ans;\n    inorder(root, ans);\n    if (ans.empty()) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    for (int i = 0; i < (int)ans.size(); i++) {\n        if (i > 0) cout << ' ';\n        cout << ans[i];\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-104",
+    "lc_num": 104,
+    "order_idx": 37,
+    "title": "二叉树的最大深度",
+    "category": "二叉树",
+    "difficulty": "简单",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二叉树",
+      "分治",
+      "DFS"
+    ],
+    "statement": "给定一个二叉树 `root`，返回其**最大深度**。\n\n二叉树的最大深度是指从根节点到最远叶子节点的最长路径上的**节点数**。",
+    "input_format": "第一行一个非负整数 `n`（`n = 0` 表示空树）。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的层序遍历 token（`null` 表示空节点）。",
+    "output_format": "输出一个非负整数，表示二叉树的最大深度（空树深度为 `0`）。",
+    "constraints_text": "0 <= 树中节点数 <= 10^4；-10^5 <= Node.val <= 10^5。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "7\n3 9 20 null null 15 7",
+        "output": "3",
+        "explanation": "最长路径 3->20->15 或 3->20->7，包含 3 个节点，故最大深度为 3。"
+      },
+      {
+        "input": "3\n1 null 2",
+        "output": "2",
+        "explanation": "根 1 到叶子 2 共 2 个节点。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "7\n3 9 20 null null 15 7",
+        "output": "3"
+      },
+      {
+        "input": "3\n1 null 2",
+        "output": "2"
+      },
+      {
+        "input": "0",
+        "output": "0"
+      },
+      {
+        "input": "1\n10",
+        "output": "1"
+      },
+      {
+        "input": "7\n1 2 null 3 null 4 null",
+        "output": "4"
+      }
+    ],
+    "hint_text": "站在当前 `root` 的局部视角：我的最大深度 = 1 + max(左子树最大深度, 右子树最大深度)。",
+    "solution_intuition": "### 核心直觉：「纯分治黑盒」的启蒙第一题！\n刷二叉树最值钱的心法，就是从这道题开始练熟**「局部视角 / 外包合同」**：\n- 给 `maxDepth(root)` 签死合同：**扔给你一棵树的根 `root`，请你返回这棵树的最大深度！**\n- 空树深度是多少？`if (!root) return 0;`\n- 非空树：压根不用管 `root` 上面是谁，也别去操心左右子树内部长啥样，直接甩锅给外包拿到左深 `L` 和右深 `R`，再加上自己这一层：**`return 1 + max(L, R);`**！\n\n### 为什么要特意看重这 2 行代码？\n后面的 **543. 二叉树的直径** 和 **124. 最大路径和**，全都是直接在这 2 行分治骨架上多加一句“在当前节点拐弯更新全局 `ans`”演变出来的！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildTree(const vector<string>& tokens) {\n    int n = (int)tokens.size();\n    if (n == 0 || tokens[0] == \"null\") return nullptr;\n    TreeNode* root = new TreeNode(stoi(tokens[0]));\n    queue<TreeNode*> q;\n    q.push(root);\n    int idx = 1;\n    while (!q.empty() && idx < n) {\n        TreeNode* cur = q.front();\n        q.pop();\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->left = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->left);\n        }\n        idx++;\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->right = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->right);\n        }\n        idx++;\n    }\n    return root;\n}\n\nint maxDepth(TreeNode* root) {\n    if (!root) return 0;\n    return 1 + max(maxDepth(root->left), maxDepth(root->right));\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<string> tokens(n);\n    for (int i = 0; i < n; i++) cin >> tokens[i];\n    TreeNode* root = buildTree(tokens);\n    cout << maxDepth(root) << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-226",
+    "lc_num": 226,
+    "order_idx": 38,
+    "title": "翻转二叉树",
+    "category": "二叉树",
+    "difficulty": "简单",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二叉树",
+      "DFS",
+      "分治",
+      "层序序列化"
+    ],
+    "statement": "给你一棵二叉树的根节点 `root`，请你将整棵树左右镜像翻转（交换每个节点的左右子树），并输出翻转后的二叉树。",
+    "input_format": "第一行一个非负整数 `n`（`n = 0` 表示空树）。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的层序遍历 token（`null` 表示缺失子节点）。",
+    "output_format": "一行输出翻转后二叉树的层序遍历 token（空格分隔，**去除末尾多余的 `null`**）；若为空树，输出 `EMPTY`。",
+    "constraints_text": "0 <= 树中节点数 <= 10^4；-10^5 <= Node.val <= 10^5。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "7\n4 2 7 1 3 6 9",
+        "output": "4 7 2 9 6 3 1",
+        "explanation": "满二叉树镜像翻转后，每一层从左到右完全倒置。"
+      },
+      {
+        "input": "4\n1 null 2 3",
+        "output": "1 2 null null 3",
+        "explanation": "原树 1 的右孩子为 2、2 的左孩子为 3；翻转后 1 的左孩子为 2、2 的右孩子为 3，层序序列化去尾 null 得 1 2 null null 3。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "7\n4 2 7 1 3 6 9",
+        "output": "4 7 2 9 6 3 1"
+      },
+      {
+        "input": "4\n1 null 2 3",
+        "output": "1 2 null null 3"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "1\n5",
+        "output": "5"
+      },
+      {
+        "input": "3\n2 1 3",
+        "output": "2 3 1"
+      }
+    ],
+    "hint_text": "递归外包：翻转左子树、翻转右子树，再 `swap(root->left, root->right)`！切忌中序遍历中途 swap 导致同一棵子树翻两遍。",
+    "solution_intuition": "### 核心直觉：局部视角 4 行收工\n签好外包合同：`invertTree(root)` 负责把以 `root` 为根的整棵树左右镜像翻好，并返回 `root`：\n1. `if (!root) return nullptr;`\n2. 先交换当前节点的左右孩子：`swap(root->left, root->right);`（前序位置换，或者先递归再后序位置换，**两者都对！**）；\n3. 分别递归翻转左右子树：`invertTree(root->left); invertTree(root->right);`。\n\n### 经典避坑点\n1. **千万别在中序位置 `swap`**：如果你先 `invert(left)`，再 `swap(left, right)`，接着又 `invert(right)`——注意此时 `right` 其实是刚才翻过的旧 `left`，结果它被翻了两遍变回原样，原来的右子树一次都没翻！\n2. **ACM 层序输出去尾 `null`**：用 BFS 队列依次记录节点值与 `\"null\"`（非空节点把左右孩子入队，空指针不入孩子），最后 `while (!out.empty() && out.back() == \"null\") out.pop_back();` 即与 LeetCode 标准格式严格互逆！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildTree(const vector<string>& tokens) {\n    int n = (int)tokens.size();\n    if (n == 0 || tokens[0] == \"null\") return nullptr;\n    TreeNode* root = new TreeNode(stoi(tokens[0]));\n    queue<TreeNode*> q;\n    q.push(root);\n    int idx = 1;\n    while (!q.empty() && idx < n) {\n        TreeNode* cur = q.front();\n        q.pop();\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->left = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->left);\n        }\n        idx++;\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->right = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->right);\n        }\n        idx++;\n    }\n    return root;\n}\n\nTreeNode* invertTree(TreeNode* root) {\n    if (!root) return nullptr;\n    swap(root->left, root->right);\n    invertTree(root->left);\n    invertTree(root->right);\n    return root;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<string> tokens(n);\n    for (int i = 0; i < n; i++) cin >> tokens[i];\n    TreeNode* root = invertTree(buildTree(tokens));\n    if (!root) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    vector<string> out;\n    queue<TreeNode*> q;\n    q.push(root);\n    while (!q.empty()) {\n        TreeNode* u = q.front();\n        q.pop();\n        if (u) {\n            out.push_back(to_string(u->val));\n            q.push(u->left);\n            q.push(u->right);\n        } else {\n            out.push_back(\"null\");\n        }\n    }\n    while (!out.empty() && out.back() == \"null\") {\n        out.pop_back();\n    }\n    for (int i = 0; i < (int)out.size(); i++) {\n        if (i > 0) cout << ' ';\n        cout << out[i];\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-101",
+    "lc_num": 101,
+    "order_idx": 39,
+    "title": "对称二叉树",
+    "category": "二叉树",
+    "difficulty": "简单",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二叉树",
+      "递归",
+      "对称"
+    ],
+    "statement": "给你一个二叉树的根节点 `root`，检查它是否**轴对称**（左子树和右子树互为镜像）。",
+    "input_format": "第一行一个非负整数 `n`（`n = 0` 表示空树）。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的层序遍历 token（`null` 表示缺失子节点）。",
+    "output_format": "若二叉树轴对称输出 `true`，否则输出 `false`。",
+    "constraints_text": "0 <= 树中节点数 <= 10^4；-100 <= Node.val <= 100。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "7\n1 2 2 3 4 4 3",
+        "output": "true",
+        "explanation": "左右子树镜像对称：左边的 (3,4) 对应右边的 (4,3)。"
+      },
+      {
+        "input": "7\n1 2 2 null 3 null 3",
+        "output": "false",
+        "explanation": "两个 3 都在各自父节点的右侧，不是轴对称镜像。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "7\n1 2 2 3 4 4 3",
+        "output": "true"
+      },
+      {
+        "input": "7\n1 2 2 null 3 null 3",
+        "output": "false"
+      },
+      {
+        "input": "0",
+        "output": "true"
+      },
+      {
+        "input": "1\n1",
+        "output": "true"
+      },
+      {
+        "input": "5\n1 2 2 3 null",
+        "output": "false"
+      },
+      {
+        "input": "7\n1 2 2 3 null null 3",
+        "output": "true"
+      }
+    ],
+    "hint_text": "不能只传一个 `root`！自己建一个双指针辅助函数 `isMirror(L, R)`，同时比较「外侧配对」和「内侧配对」。",
+    "solution_intuition": "### 核心直觉：为什么不能直接复用单参数 `isSymmetric(root)`？\n因为对称不是“左子树自己对称、右子树自己对称”，而是**「左子树」和「右子树」这两棵树互为镜像**！所以必须新开一个双参数辅助函数 `isMirror(TreeNode* p, TreeNode* q)`（和 100 题「相同的树」只差一个交叉方向！）。\n\n### 3 步写完 `isMirror(p, q)`\n1. **判空（3 种情况合并为 2 行）**：\n   - `if (!p && !q) return true;`（两边都空，完美镜像！）\n   - `if (!p || !q) return false;`（一个空一个非空，立刻判错！）\n2. **比当前值**：`if (p->val != q->val) return false;`\n3. **交叉配对递归**（画一面镜子放中间！）：\n   - 外侧配外侧：`isMirror(p->left, q->right)`\n   - 内侧配内侧：`isMirror(p->right, q->left)`\n   - 两者同时成立（`&&`）才返回 `true`！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildTree(const vector<string>& tokens) {\n    int n = (int)tokens.size();\n    if (n == 0 || tokens[0] == \"null\") return nullptr;\n    TreeNode* root = new TreeNode(stoi(tokens[0]));\n    queue<TreeNode*> q;\n    q.push(root);\n    int idx = 1;\n    while (!q.empty() && idx < n) {\n        TreeNode* cur = q.front();\n        q.pop();\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->left = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->left);\n        }\n        idx++;\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->right = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->right);\n        }\n        idx++;\n    }\n    return root;\n}\n\nbool isMirror(TreeNode* p, TreeNode* q) {\n    if (!p && !q) return true;\n    if (!p || !q) return false;\n    if (p->val != q->val) return false;\n    return isMirror(p->left, q->right) && isMirror(p->right, q->left);\n}\n\nbool isSymmetric(TreeNode* root) {\n    if (!root) return true;\n    return isMirror(root->left, root->right);\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<string> tokens(n);\n    for (int i = 0; i < n; i++) cin >> tokens[i];\n    TreeNode* root = buildTree(tokens);\n    cout << (isSymmetric(root) ? \"true\\n\" : \"false\\n\");\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-543",
+    "lc_num": 543,
+    "order_idx": 40,
+    "title": "二叉树的直径",
+    "category": "二叉树",
+    "difficulty": "简单",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二叉树",
+      "分治",
+      "DFS",
+      "后序遍历"
+    ],
+    "statement": "给你一棵二叉树的根节点 `root`，返回该树的**直径**。\n\n二叉树的直径是指树中任意两个节点之间最长路径的**长度（边数）**。这条路径可能经过也可能不经过根节点 `root`。",
+    "input_format": "第一行一个非负整数 `n`（`n = 0` 表示空树）。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的层序遍历 token（`null` 表示缺失子节点）。",
+    "output_format": "输出一个非负整数，表示二叉树的直径（最长路径上的边数）。",
+    "constraints_text": "0 <= 树中节点数 <= 10^4；-100 <= Node.val <= 100。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "5\n1 2 3 4 5",
+        "output": "3",
+        "explanation": "最长路径是 4->2->1->3 或 5->2->1->3，包含 3 条边。"
+      },
+      {
+        "input": "2\n1 2",
+        "output": "1",
+        "explanation": "路径 1->2 长度为 1 条边。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "5\n1 2 3 4 5",
+        "output": "3"
+      },
+      {
+        "input": "2\n1 2",
+        "output": "1"
+      },
+      {
+        "input": "1\n1",
+        "output": "0"
+      },
+      {
+        "input": "0",
+        "output": "0"
+      },
+      {
+        "input": "11\n1 2 null 3 4 5 null null 6 7 null",
+        "output": "5"
+      }
+    ],
+    "hint_text": "任何一条路径都有一个「最高拐点」：在 104 题求深度的后序位置顺手用 `L + R` 刷新全局答案，但向上只能汇报单边 `1 + max(L, R)`！",
+    "solution_intuition": "### 核心直觉：543 题 = 104 题最大深度 + 顺手刷全局答案（也是 124 题的亲兄弟！）\n树里任何一条路径，都能画成一个「倒 V 字型」，必然存在一个**最高拐点 `u`**：\n- 经过 `u` 拐弯的最长路径边数 = **左子树最大深度 `L` + 右子树最大深度 `R`**！\n  *(检验：如果 `u` 左右都空，`L = 0, R = 0`，经过 `u` 的路径边数就是 `0`；若左深 2 节点、右深 1 节点，从左最深连到 `u` 是 2 条边，从 `u` 到右最深是 1 条边，加起来正好 `2 + 1 = 3` 条边！)*\n\n### 必须分清两个东西（彻底告别糊涂！）\n1. **全局答案 `ans`（双边拐弯）**：每个节点都可以当拐点，顺手更新 `ans = max(ans, L + R);`（所以就算直径不经过根节点，也会在某个子树节点处被抓到！）。\n2. **函数返回值（单边汇报）**：`dfs(u)` 是汇报给父节点用的，路径不能分叉，所以只能挑更长的一条单边往上交：**`return 1 + max(L, R);`**！\n\n记牢这个**「双边刷全局、单边向上报」**模式，一会儿写 Hard 题 **124. 二叉树中的最大路径和** 时，你会发现几乎一字不差！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildTree(const vector<string>& tokens) {\n    int n = (int)tokens.size();\n    if (n == 0 || tokens[0] == \"null\") return nullptr;\n    TreeNode* root = new TreeNode(stoi(tokens[0]));\n    queue<TreeNode*> q;\n    q.push(root);\n    int idx = 1;\n    while (!q.empty() && idx < n) {\n        TreeNode* cur = q.front();\n        q.pop();\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->left = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->left);\n        }\n        idx++;\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->right = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->right);\n        }\n        idx++;\n    }\n    return root;\n}\n\nint bestDia = 0;\n\nint depth(TreeNode* root) {\n    if (!root) return 0;\n    int L = depth(root->left);\n    int R = depth(root->right);\n    bestDia = max(bestDia, L + R);\n    return 1 + max(L, R);\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<string> tokens(n);\n    for (int i = 0; i < n; i++) cin >> tokens[i];\n    TreeNode* root = buildTree(tokens);\n    bestDia = 0;\n    depth(root);\n    cout << bestDia << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-102",
+    "lc_num": 102,
+    "order_idx": 41,
+    "title": "二叉树的层序遍历",
+    "category": "二叉树",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二叉树",
+      "BFS",
+      "队列",
+      "层序遍历"
+    ],
+    "statement": "给你二叉树的根节点 `root`，返回其节点值的**层序遍历**（即逐层地、从左到右访问所有节点）。",
+    "input_format": "第一行一个非负整数 `n`（`n = 0` 表示空树）。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的层序遍历 token（`null` 表示缺失子节点）。",
+    "output_format": "按从上到下的层序，每层单独输出一行，行内节点值用空格分隔；若为空树，输出 `EMPTY`。",
+    "constraints_text": "0 <= 树中节点数 <= 2000；-1000 <= Node.val <= 1000。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "7\n3 9 20 null null 15 7",
+        "output": "3\n9 20\n15 7",
+        "explanation": "第 1 层 [3]，第 2 层 [9, 20]，第 3 层 [15, 7]。"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY",
+        "explanation": "空树输出 EMPTY。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "7\n3 9 20 null null 15 7",
+        "output": "3\n9 20\n15 7"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "1\n1",
+        "output": "1"
+      },
+      {
+        "input": "6\n1 2 3 4 null 5",
+        "output": "1\n2 3\n4 5"
+      },
+      {
+        "input": "5\n1 null 2 null 3",
+        "output": "1\n2\n3"
+      }
+    ],
+    "hint_text": "标准 BFS 队列，在每层循环开始前先用 `int sz = q.size();` 拍张照锁死当前层人数！",
+    "solution_intuition": "### 核心模板：BFS 队列「拍照锁层长」\n普通队列只能把节点混着一个个弹出来，怎么知道「哪几个属于同一层」？\n**秘诀只有 1 行**：在每轮 `while (!q.empty())` 开头，立刻用 **`int sz = q.size();`** 把当前队列里的人数锁死！\n- 接下来 `for (int i = 0; i < sz; i++)` 精确只弹出这 `sz` 个属于当前层的节点；\n- 弹一个，就把它的非空左孩子、右孩子塞到队尾去（它们会乖乖排在下一轮才处理，绝不会混进当前层！）。\n\n### 经典避坑点\n1. **千万别把 `for` 条件写成 `i < q.size()`**！因为循环体里在不断 `q.push(...)`，`q.size()` 会实时变大，层界线瞬间全乱！\n2. **空树必须先特判 `if (!root)`**，不能把 `nullptr` 推进队列，否则取 `u->val` 直接空指针崩溃！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildTree(const vector<string>& tokens) {\n    int n = (int)tokens.size();\n    if (n == 0 || tokens[0] == \"null\") return nullptr;\n    TreeNode* root = new TreeNode(stoi(tokens[0]));\n    queue<TreeNode*> q;\n    q.push(root);\n    int idx = 1;\n    while (!q.empty() && idx < n) {\n        TreeNode* cur = q.front();\n        q.pop();\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->left = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->left);\n        }\n        idx++;\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->right = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->right);\n        }\n        idx++;\n    }\n    return root;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<string> tokens(n);\n    for (int i = 0; i < n; i++) cin >> tokens[i];\n    TreeNode* root = buildTree(tokens);\n    if (!root) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    queue<TreeNode*> q;\n    q.push(root);\n    while (!q.empty()) {\n        int sz = (int)q.size();\n        for (int i = 0; i < sz; i++) {\n            TreeNode* u = q.front();\n            q.pop();\n            if (i > 0) cout << ' ';\n            cout << u->val;\n            if (u->left) q.push(u->left);\n            if (u->right) q.push(u->right);\n        }\n        cout << '\\n';\n    }\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-108",
+    "lc_num": 108,
+    "order_idx": 42,
+    "title": "将有序数组转换为二叉搜索树",
+    "category": "二叉树",
+    "difficulty": "简单",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二叉树",
+      "二叉搜索树",
+      "分治",
+      "闭区间"
+    ],
+    "statement": "给你一个严格递增排序的整数数组 `nums`，请你将其转换为一棵**高度平衡的二叉搜索树（BST）**。\n\n高度平衡二叉树是指每个节点的左右两个子树的高度差的绝对值不超过 1。为保证输出结果唯一确定，构造时对每个闭区间 `[l, r]` 统一选择中间偏左位置 **`mid = (l + r) / 2`** 作为当前子树的根节点。",
+    "input_format": "第一行一个非负整数 `n`，表示有序数组的长度。\n若 `n > 0`，第二行包含 `n` 个严格递增的整数，空格分隔。",
+    "output_format": "对每个闭区间 `[l, r]` 固定取 **`mid = (l + r) / 2`**（即 `l + (r - l) / 2`）作为根节点构造高度平衡 BST，并输出该二叉搜索树的**前序遍历**结果（空格分隔）；若 `n = 0`，输出 `EMPTY`。",
+    "constraints_text": "0 <= n <= 10^4；-10^4 <= nums[i] <= 10^4；nums 按严格递增顺序排列。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "5\n-10 -3 0 5 9",
+        "output": "0 -10 -3 5 9",
+        "explanation": "[0,4] 取 mid=2(0) 为根；左 [0,1] 取 mid=0(-10) 为根、右孩 -3；右 [3,4] 取 mid=3(5) 为根、右孩 9；前序为 0 -10 -3 5 9。"
+      },
+      {
+        "input": "2\n1 3",
+        "output": "1 3",
+        "explanation": "[0,1] 取 mid=(0+1)/2=0(1) 为根，右孩为 3，前序输出 1 3。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "5\n-10 -3 0 5 9",
+        "output": "0 -10 -3 5 9"
+      },
+      {
+        "input": "2\n1 3",
+        "output": "1 3"
+      },
+      {
+        "input": "1\n7",
+        "output": "7"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "7\n1 2 3 4 5 6 7",
+        "output": "4 2 1 3 6 5 7"
+      }
+    ],
+    "hint_text": "有序数组天然是 BST 的中序遍历！每次拎起闭区间 `[l, r]` 正中间的 `mid` 当根，左边全扔左子树，右边全扔右子树。",
+    "solution_intuition": "### 核心直觉：闭区间 `[l, r]` 分治拎中点！\nBST 的中序遍历正好是升序数组——反过来想，要让左右子树节点数差不超过 1（高度平衡），最直接的办法就是**每次把闭区间 `[l, r]` 正中间的数 `nums[mid]` 拎起来当树根**：\n- 左半边 `[l, mid - 1]` 全部小于 `nums[mid]`，外包给递归建左子树；\n- 右半边 `[mid + 1, r]` 全部大于 `nums[mid]`，外包给递归建右子树！\n\n### 顺手巩固「闭区间终止条件」铁律（和 23 题对比！）\n问自己一句：**当 `l == r`（区间只剩 1 个数）时，还要不要干活？**\n- **要！** 这最后 1 个数还得 `new TreeNode(nums[mid])` 建出叶子节点呢！\n- 所以终止条件是 **`if (l > r) return nullptr;`**（彻底空了才停！），主函数传入闭区间 `(nums, 0, n - 1)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildBST(const vector<int>& nums, int l, int r) {\n    if (l > r) return nullptr;\n    int mid = l + (r - l) / 2;\n    TreeNode* root = new TreeNode(nums[mid]);\n    root->left = buildBST(nums, l, mid - 1);\n    root->right = buildBST(nums, mid + 1, r);\n    return root;\n}\n\nvoid preorder(TreeNode* root, vector<int>& out) {\n    if (!root) return;\n    out.push_back(root->val);\n    preorder(root->left, out);\n    preorder(root->right, out);\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<int> nums(n);\n    for (int i = 0; i < n; i++) cin >> nums[i];\n    if (n == 0) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    TreeNode* root = buildBST(nums, 0, n - 1);\n    vector<int> out;\n    preorder(root, out);\n    for (int i = 0; i < (int)out.size(); i++) {\n        if (i > 0) cout << ' ';\n        cout << out[i];\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-98",
+    "lc_num": 98,
+    "order_idx": 43,
+    "title": "验证二叉搜索树",
+    "category": "二叉树",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二叉树",
+      "二叉搜索树",
+      "上下界",
+      "中序遍历"
+    ],
+    "statement": "给你一个二叉树的根节点 `root`，判断其是否是一个有效的**二叉搜索树（BST）**。\n\n有效二叉搜索树定义如下：\n- 节点的左子树只包含**严格小于**当前节点的数；\n- 节点的右子树只包含**严格大于**当前节点的数；\n- 所有左子树和右子树自身必须也是二叉搜索树。",
+    "input_format": "第一行一个非负整数 `n`（`n = 0` 表示空树）。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的层序遍历 token（`null` 表示缺失子节点）。",
+    "output_format": "若是有效的二叉搜索树输出 `true`，否则输出 `false`。",
+    "constraints_text": "0 <= 树中节点数 <= 10^4；-2^31 <= Node.val <= 2^31 - 1（注意可能出现 INT_MIN / INT_MAX！）。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "3\n2 1 3",
+        "output": "true",
+        "explanation": "1 < 2 < 3，满足 BST 定义。"
+      },
+      {
+        "input": "7\n5 1 4 null null 3 6",
+        "output": "false",
+        "explanation": "节点 4 位于根节点 5 的右子树中，却小于 5，违反 BST 定义。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "3\n2 1 3",
+        "output": "true"
+      },
+      {
+        "input": "7\n5 1 4 null null 3 6",
+        "output": "false"
+      },
+      {
+        "input": "7\n5 4 6 null null 3 7",
+        "output": "false"
+      },
+      {
+        "input": "1\n2147483647",
+        "output": "true"
+      },
+      {
+        "input": "3\n2 2 2",
+        "output": "false"
+      },
+      {
+        "input": "3\n-2147483648 null 2147483647",
+        "output": "true"
+      }
+    ],
+    "hint_text": "只检查 `left < root < right` 是错的（爷爷的限制会管到孙子！）；往下传开区间 `(lo, hi)` 并开 `long long` 防 `INT_MIN/INT_MAX` 越界。",
+    "solution_intuition": "### 头号经典陷阱：为什么只查父子关系会 WA？\n看反例 `[5, 4, 6, null, null, 3, 7]`：对于节点 `6`，它的左孩子 `3 < 6`、右孩子 `7 > 6` 局部看着完全合法——但 **`3` 在爷爷 `5` 的右子树里，却比 `5` 小**，整棵树直接判假！\n\n### 两种满分写法\n1. **开区间上下界下传法（自顶向下，标程采用）**：\n   - 给每个节点发一张「合法区间通行证 `(lo, hi)`」，要求 `lo < root->val < hi`；\n   - 往左走时，上界收紧成当前值：`(lo, root->val)`；\n   - 往右走时，下界收紧成当前值：`(root->val, hi)`！\n   - **关键细节**：节点值可能正好是 `INT_MIN` 或 `INT_MAX`，所以 `lo` 和 `hi` 必须用 **`long long`**（初始化 `LLONG_MIN` 和 `LLONG_MAX`）！\n2. **中序遍历严格递增法**：\n   - BST 等价于「中序遍历序列**严格递增**」，维护上一个访问值 `long long prevVal = LLONG_MIN`，每访问一个节点检查 `root->val > prevVal` 即可（注意不能相等，`[2,2,2]` 是 `false`！）。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildTree(const vector<string>& tokens) {\n    int n = (int)tokens.size();\n    if (n == 0 || tokens[0] == \"null\") return nullptr;\n    TreeNode* root = new TreeNode(stoi(tokens[0]));\n    queue<TreeNode*> q;\n    q.push(root);\n    int idx = 1;\n    while (!q.empty() && idx < n) {\n        TreeNode* cur = q.front();\n        q.pop();\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->left = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->left);\n        }\n        idx++;\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->right = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->right);\n        }\n        idx++;\n    }\n    return root;\n}\n\nbool validate(TreeNode* root, long long lo, long long hi) {\n    if (!root) return true;\n    if (root->val <= lo || root->val >= hi) return false;\n    return validate(root->left, lo, root->val) &&\n           validate(root->right, root->val, hi);\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<string> tokens(n);\n    for (int i = 0; i < n; i++) cin >> tokens[i];\n    TreeNode* root = buildTree(tokens);\n    cout << (validate(root, LLONG_MIN, LLONG_MAX) ? \"true\\n\" : \"false\\n\");\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-230",
+    "lc_num": 230,
+    "order_idx": 44,
+    "title": "二叉搜索树中第 K 小的元素",
+    "category": "二叉树",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二叉树",
+      "二叉搜索树",
+      "中序遍历"
+    ],
+    "statement": "给定一个二叉搜索树的根节点 `root`，和一个整数 `k`，请你查找其中第 `k` 小的元素（从 `1` 开始计数）。",
+    "input_format": "第一行两个正整数 `n k`，分别表示层序遍历 token 总数和目标排名 `k`（1-indexed）。\n第二行包含 `n` 个用空格分隔的层序遍历 token（`null` 表示缺失子节点）。",
+    "output_format": "输出一个整数，表示该 BST 中第 `k` 小的元素值。",
+    "constraints_text": "1 <= k <= 树中节点数 <= 10^4；0 <= Node.val <= 10^4。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "5 1\n3 1 4 null 2",
+        "output": "1",
+        "explanation": "中序遍历为 [1, 2, 3, 4]，第 1 小元素是 1。"
+      },
+      {
+        "input": "8 3\n5 3 6 2 4 null null 1",
+        "output": "3",
+        "explanation": "中序遍历为 [1, 2, 3, 4, 5, 6]，第 3 小元素是 3。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "5 1\n3 1 4 null 2",
+        "output": "1"
+      },
+      {
+        "input": "8 3\n5 3 6 2 4 null null 1",
+        "output": "3"
+      },
+      {
+        "input": "1 1\n42",
+        "output": "42"
+      },
+      {
+        "input": "7 7\n4 2 6 1 3 5 7",
+        "output": "7"
+      },
+      {
+        "input": "7 4\n4 2 6 1 3 5 7",
+        "output": "4"
+      }
+    ],
+    "hint_text": "BST 的中序遍历天生就是从小到大排好序的！边中序遍历边让 `k--`，减到 `0` 时立刻收手！",
+    "solution_intuition": "### 核心直觉：利用 BST 中序有序性 + 提前剪枝\n根本不需要把整棵树全存进数组再排序——**BST 的中序遍历（左 → 根 → 右）天然就是严格升序序列**！\n\n只需要在 94 题中序遍历里加个倒计时 `rem = k`：\n1. 每次递归开头先剪枝：`if (!root || rem == 0) return;`（答案找到就立刻停，不再浪费时间逛右边的节点！）；\n2. 先走左子树 `dfs(root->left)`；\n3. 访问当前节点：`if (--rem == 0) { ans = root->val; return; }`；\n4. 再走右子树 `dfs(root->right)`。\n\n时间复杂度 `O(H + k)`（`H` 为树高），如果面试官追问“这棵树频繁增删且多次查询第 k 小怎么办”，只需回答：在每个节点上额外维护**子树节点数 `size`**，像二分一样 `O(H)` 定位！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildTree(const vector<string>& tokens) {\n    int n = (int)tokens.size();\n    if (n == 0 || tokens[0] == \"null\") return nullptr;\n    TreeNode* root = new TreeNode(stoi(tokens[0]));\n    queue<TreeNode*> q;\n    q.push(root);\n    int idx = 1;\n    while (!q.empty() && idx < n) {\n        TreeNode* cur = q.front();\n        q.pop();\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->left = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->left);\n        }\n        idx++;\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->right = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->right);\n        }\n        idx++;\n    }\n    return root;\n}\n\nint remK = 0;\nint kthAns = 0;\n\nvoid dfs(TreeNode* root) {\n    if (!root || remK == 0) return;\n    dfs(root->left);\n    if (remK == 0) return;\n    if (--remK == 0) {\n        kthAns = root->val;\n        return;\n    }\n    dfs(root->right);\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n, k;\n    if (!(cin >> n >> k)) return 0;\n    vector<string> tokens(n);\n    for (int i = 0; i < n; i++) cin >> tokens[i];\n    TreeNode* root = buildTree(tokens);\n    remK = k;\n    dfs(root);\n    cout << kthAns << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-199",
+    "lc_num": 199,
+    "order_idx": 45,
+    "title": "二叉树的右视图",
+    "category": "二叉树",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二叉树",
+      "BFS",
+      "DFS",
+      "层序遍历"
+    ],
+    "statement": "给定一个二叉树的根节点 `root`，想象自己站在它的**右侧**，按照从顶部到底部的顺序，返回从右侧所能看到的节点值。",
+    "input_format": "第一行一个非负整数 `n`（`n = 0` 表示空树）。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的层序遍历 token（`null` 表示缺失子节点）。",
+    "output_format": "一行输出从顶部到底部的右视图节点值，空格分隔；若为空树，输出 `EMPTY`。",
+    "constraints_text": "0 <= 树中节点数 <= 10^4；-100 <= Node.val <= 100。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "7\n1 2 3 null 5 null 4",
+        "output": "1 3 4",
+        "explanation": "每层最右侧的节点依次为 1、3、4。"
+      },
+      {
+        "input": "5\n1 2 3 4 null",
+        "output": "1 3 4",
+        "explanation": "第 3 层右侧没有节点，所以左子树里的 4 从右边露了出来！故右视图是 1 3 4。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "7\n1 2 3 null 5 null 4",
+        "output": "1 3 4"
+      },
+      {
+        "input": "5\n1 2 3 4 null",
+        "output": "1 3 4"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "1\n9",
+        "output": "9"
+      },
+      {
+        "input": "3\n1 null 3",
+        "output": "1 3"
+      }
+    ],
+    "hint_text": "千万别只一路往 `root->right` 走（左子树更深时会露出来！）；直接用 102 题层序遍历每层只留最后一个，或者「根 → 右 → 左」DFS！",
+    "solution_intuition": "### 破除直觉陷阱\n很多人第一反应是 `while (root) root = root->right;`——**大错特错！** 看样例 2：左子树比右子树深，站在右边望过去，底下露出来的节点 `4` 在左子树里！所以右视图的准确定义是：**每一层最右边的那个节点**。\n\n### 两种零难度满分写法\n1. **BFS 层序遍历（直接抄 102 题，标程采用）**：\n   - 每层先锁层长 `int sz = q.size();`，循环到 **`i == sz - 1`** 时收集 `u->val`，一气呵成！\n2. **DFS「根 → 右 → 左」巧妙版**：\n   - 带着深度 `depth` 优先往右走：`dfs(root->right, depth + 1); dfs(root->left, depth + 1);`；\n   - 因为先走右边，**每一层第一个踏足的节点必然是该层最右节点**！条件简单到离谱：`if (depth == (int)ans.size()) ans.push_back(root->val);`！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildTree(const vector<string>& tokens) {\n    int n = (int)tokens.size();\n    if (n == 0 || tokens[0] == \"null\") return nullptr;\n    TreeNode* root = new TreeNode(stoi(tokens[0]));\n    queue<TreeNode*> q;\n    q.push(root);\n    int idx = 1;\n    while (!q.empty() && idx < n) {\n        TreeNode* cur = q.front();\n        q.pop();\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->left = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->left);\n        }\n        idx++;\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->right = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->right);\n        }\n        idx++;\n    }\n    return root;\n}\n\nvector<int> rightSideView(TreeNode* root) {\n    vector<int> ans;\n    if (!root) return ans;\n    queue<TreeNode*> q;\n    q.push(root);\n    while (!q.empty()) {\n        int sz = (int)q.size();\n        for (int i = 0; i < sz; i++) {\n            TreeNode* u = q.front();\n            q.pop();\n            if (i == sz - 1) ans.push_back(u->val);\n            if (u->left) q.push(u->left);\n            if (u->right) q.push(u->right);\n        }\n    }\n    return ans;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<string> tokens(n);\n    for (int i = 0; i < n; i++) cin >> tokens[i];\n    TreeNode* root = buildTree(tokens);\n    vector<int> ans = rightSideView(root);\n    if (ans.empty()) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    for (int i = 0; i < (int)ans.size(); i++) {\n        if (i > 0) cout << ' ';\n        cout << ans[i];\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-114",
+    "lc_num": 114,
+    "order_idx": 46,
+    "title": "二叉树展开为链表",
+    "category": "二叉树",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": true,
+    "tags": [
+      "二叉树",
+      "链表",
+      "头插法",
+      "分治",
+      "传送带遍历"
+    ],
+    "statement": "给你二叉树的根节点 `root`，请你将它**原地展开为一个单链表**：\n- 展开后的单链表应该同样使用 `TreeNode`，其中 `right` 子指针指向链表中的下一个节点，而 `left` 子指针始终为 `nullptr`；\n- 展开后的单链表应该与二叉树的**前序遍历（根 → 左 → 右）**顺序相同。",
+    "input_format": "第一行一个非负整数 `n`（`n = 0` 表示空树）。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的层序遍历 token（`null` 表示缺失子节点）。",
+    "output_format": "原地展开后，沿着 `root->right` 顺次输出单链表中的所有节点值（空格分隔）；若为空树，输出 `EMPTY`。",
+    "constraints_text": "0 <= 树中节点数 <= 2000；-100 <= Node.val <= 100。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "7\n1 2 5 3 4 null 6",
+        "output": "1 2 3 4 5 6",
+        "explanation": "前序遍历顺序为 1->2->3->4->5->6，原地用 right 指针串成单链并清空所有 left。"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY",
+        "explanation": "空树展开后仍为空，输出 EMPTY。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "7\n1 2 5 3 4 null 6",
+        "output": "1 2 3 4 5 6"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "1\n0",
+        "output": "0"
+      },
+      {
+        "input": "5\n1 2 null 3 null",
+        "output": "1 2 3"
+      },
+      {
+        "input": "6\n1 null 2 3 4 5",
+        "output": "1 2 3 5 4"
+      }
+    ],
+    "hint_text": "切忌把「传送带遍历」和「纯分治黑盒」混在一起想！方法一：`右 -> 左 -> 根` 倒序传送带头插；方法二：纯分治返回展开后的尾节点再拼接。",
+    "solution_intuition": "### 为什么这道题特别容易让人写晕？——两种世界观混在一起了！\n如果你看着网上 5 行 `右 -> 左 -> 根` 的代码，脑子里却套用**「纯分治黑盒」**去想（“右子树排好了、左子树排好了，那左尾巴是什么时候连到右头的？！”），肯定瞬间发懵！把这两种视角彻底拆开，30 秒全通透：\n\n---\n### 视角一：「传送带遍历视角」+ `右 -> 左 -> 根` 头插法（最简 5 行，标程采用！）\n别把它当分治，把它当成**一条按倒序往链头上穿珠子的传送带**！\n- 题目要的结果是前序 `根 -> 左 -> 右`（比如 `1 -> 2 -> 3 -> 4 -> 5 -> 6`）；\n- **反着念一遍就是 `右 -> 左 -> 根`**（`6, 5, 4, 3, 2, 1`）！\n- 维护一个全局变量 `TreeNode* head = nullptr;`（代表已经穿好那截尾巴的**当前表头**）：\n  1. 先走 `flatten(root->right)`；\n  2. 再走 `flatten(root->left)`；\n  3. 轮到当前 `root` 时，右、左所有节点都已经按顺序穿在 `head` 后面了！直接执行**头插 3 连**：\n     ```cpp\n     root->right = head;\n     root->left = nullptr;\n     head = root;\n     ```\n  因为此时 `root->right` 和 `root->left` 早就递归遍历完了，原地改指针**绝不会丢失孩子**！\n\n---\n### 视角二：「纯分治黑盒视角」（专治契约执念，无需全局变量）\n如果坚持不用全局变量、纯靠契约拼装：签好合同 `TreeNode* dfs(TreeNode* root)` 负责把以 `root` 为根的子树拉直，并返回**拉直后的尾节点 `tail`**！\n- 拿到 `leftTail = dfs(root->left)` 和 `rightTail = dfs(root->right)`；\n- 若左子树非空：把左整条链塞进 `root` 和 `root->right` 之间：`leftTail->right = root->right; root->right = root->left; root->left = nullptr;`；\n- 最后返回整段新尾巴：`return rightTail ? rightTail : (leftTail ? leftTail : root);`！\n\n*(顺带一提：若面试官追问 `O(1)` 额外空间，用 Morris 找左子树最右节点接上 `root->right` 即可。)*",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildTree(const vector<string>& tokens) {\n    int n = (int)tokens.size();\n    if (n == 0 || tokens[0] == \"null\") return nullptr;\n    TreeNode* root = new TreeNode(stoi(tokens[0]));\n    queue<TreeNode*> q;\n    q.push(root);\n    int idx = 1;\n    while (!q.empty() && idx < n) {\n        TreeNode* cur = q.front();\n        q.pop();\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->left = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->left);\n        }\n        idx++;\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->right = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->right);\n        }\n        idx++;\n    }\n    return root;\n}\n\nTreeNode* prevHead = nullptr;\n\nvoid flatten(TreeNode* root) {\n    if (!root) return;\n    flatten(root->right);\n    flatten(root->left);\n    root->right = prevHead;\n    root->left = nullptr;\n    prevHead = root;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<string> tokens(n);\n    for (int i = 0; i < n; i++) cin >> tokens[i];\n    TreeNode* root = buildTree(tokens);\n    prevHead = nullptr;\n    flatten(root);\n    if (!root) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    for (TreeNode* p = root; p != nullptr; p = p->right) {\n        if (p != root) cout << ' ';\n        cout << p->val;\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-105",
+    "lc_num": 105,
+    "order_idx": 47,
+    "title": "从前序与中序遍历序列构造二叉树",
+    "category": "二叉树",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二叉树",
+      "分治",
+      "哈希表",
+      "前序中序建树"
+    ],
+    "statement": "给定两个整数数组 `preorder` 和 `inorder`，其中 `preorder` 是二叉树的**前序遍历**，`inorder` 是同一棵树的**中序遍历**，且树中所有节点值互不相同。\n\n请你唯一构造出这棵二叉树，并输出它的**后序遍历**（左 → 右 → 根）序列以验证树结构完全正确。",
+    "input_format": "第一行一个非负整数 `n`，表示二叉树节点数。\n若 `n > 0`：\n- 第二行包含 `n` 个空格分隔的整数，表示前序遍历序列 `preorder`；\n- 第三行包含 `n` 个空格分隔的整数，表示中序遍历序列 `inorder`。",
+    "output_format": "一行输出构造出的二叉树的**后序遍历**节点值，空格分隔；若 `n = 0`，输出 `EMPTY`。",
+    "constraints_text": "0 <= n <= 3000；-3000 <= val <= 3000；`preorder` 和 `inorder` 均无重复元素且保证对应同一棵合法二叉树。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "5\n3 9 20 15 7\n9 3 15 20 7",
+        "output": "9 15 7 20 3",
+        "explanation": "根为 3，左子树为 [9]，右子树为 20(15, 7)；后序遍历为 9 15 7 20 3。"
+      },
+      {
+        "input": "1\n-1\n-1",
+        "output": "-1",
+        "explanation": "单节点树后序遍历为 -1。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "5\n3 9 20 15 7\n9 3 15 20 7",
+        "output": "9 15 7 20 3"
+      },
+      {
+        "input": "1\n-1\n-1",
+        "output": "-1"
+      },
+      {
+        "input": "0",
+        "output": "EMPTY"
+      },
+      {
+        "input": "4\n1 2 3 4\n4 3 2 1",
+        "output": "4 3 2 1"
+      },
+      {
+        "input": "7\n1 2 4 5 3 6 7\n4 2 5 1 6 3 7",
+        "output": "4 5 2 6 7 3 1"
+      }
+    ],
+    "hint_text": "前序首元素定树根 → 哈希表 O(1) 在中序里定位根下标 `idx` → 算出 `leftSize = idx - inL` → 按节点个数精准切分左右闭区间！",
+    "solution_intuition": "### 核心直觉：前序定老大，中序切左右，个数定边界！\n千万不要死背 `preL + idx - inL` 这类容易敲错的魔法下标，只要记住**「靠左子树节点个数 `leftSize` 推区间」**，10 秒推得一丝不差：\n1. **前序定根**：闭区间 `[preL, preR]` 里的第 1 个元素 **`rootVal = preorder[preL]`** 一定是当前子树的根；\n2. **哈希表秒查中序位置**：提前把 `inorder` 的 `值 -> 下标` 存进 `unordered_map<int, int> inPos`，`O(1)` 拿到 `idx = inPos[rootVal]`；\n3. **数出左子树有几个节点**：在中序区间 `[inL, inR]` 里，`idx` 左边全属于左子树，所以 **`leftSize = idx - inL`**；\n4. **四段闭区间瞬间锁定**：\n   - 左子树前序：`[preL + 1, preL + leftSize]`（刚好 `leftSize` 个！），左子树中序：`[inL, idx - 1]`；\n   - 右子树前序：`[preL + leftSize + 1, preR]`，右子树中序：`[idx + 1, inR]`！\n\n### 复杂度与避坑\n- 提前建 `inPos` 哈希表后，每个节点只建一次、查表 `O(1)`，总时间 **`O(n)`**（避免斜树退化成 `O(n^2)`）；\n- 终止条件依然是闭区间铁律：**`if (preL > preR) return nullptr;`**。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nunordered_map<int, int> inPos;\n\nTreeNode* build(const vector<int>& pre, int preL, int preR,\n                const vector<int>& ino, int inL, int inR) {\n    if (preL > preR) return nullptr;\n    int rootVal = pre[preL];\n    int idx = inPos[rootVal];\n    int leftSize = idx - inL;\n    TreeNode* root = new TreeNode(rootVal);\n    root->left = build(pre, preL + 1, preL + leftSize, ino, inL, idx - 1);\n    root->right = build(pre, preL + leftSize + 1, preR, ino, idx + 1, inR);\n    return root;\n}\n\nvoid postorder(TreeNode* root, vector<int>& out) {\n    if (!root) return;\n    postorder(root->left, out);\n    postorder(root->right, out);\n    out.push_back(root->val);\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    if (n == 0) {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    vector<int> pre(n), ino(n);\n    for (int i = 0; i < n; i++) cin >> pre[i];\n    for (int i = 0; i < n; i++) {\n        cin >> ino[i];\n        inPos[ino[i]] = i;\n    }\n    TreeNode* root = build(pre, 0, n - 1, ino, 0, n - 1);\n    vector<int> out;\n    postorder(root, out);\n    for (int i = 0; i < (int)out.size(); i++) {\n        if (i > 0) cout << ' ';\n        cout << out[i];\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-437",
+    "lc_num": 437,
+    "order_idx": 48,
+    "title": "路径总和 III",
+    "category": "二叉树",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": true,
+    "tags": [
+      "二叉树",
+      "前缀和",
+      "哈希表",
+      "回溯"
+    ],
+    "statement": "给定一个二叉树的根节点 `root`，和一个整数 `targetSum`，求该二叉树里节点值之和等于 `targetSum` 的**路径数目**。\n\n路径**不需要从根节点开始，也不需要在叶子节点结束**，但路径方向必须是**向下的**（只能从父节点到子节点，不能拐弯）。",
+    "input_format": "第一行两个整数 `n targetSum`，分别表示层序遍历 token 总数和目标路径和。\n若 `n > 0`，第二行包含 `n` 个用空格分隔的层序遍历 token（`null` 表示缺失子节点）。",
+    "output_format": "输出一个非负整数，表示和等于 `targetSum` 的向下路径总数。",
+    "constraints_text": "0 <= 树中节点数 <= 1000；-10^9 <= Node.val <= 10^9；-1000 <= targetSum <= 1000（注意前缀和会爆 32 位 int，必须使用 `long long`！）。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "11 8\n10 5 -3 3 2 null 11 3 -2 null 1",
+        "output": "3",
+        "explanation": "和为 8 的三条向下路径为：5->3、5->2->1、-3->11。"
+      },
+      {
+        "input": "13 22\n5 4 8 11 null 13 4 7 2 null null 5 1",
+        "output": "3",
+        "explanation": "和为 22 的三条向下路径为：5->4->11->2、4->11->7、5->8->4->5。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "11 8\n10 5 -3 3 2 null 11 3 -2 null 1",
+        "output": "3"
+      },
+      {
+        "input": "13 22\n5 4 8 11 null 13 4 7 2 null null 5 1",
+        "output": "3"
+      },
+      {
+        "input": "0 0",
+        "output": "0"
+      },
+      {
+        "input": "3 0\n1 -1 0",
+        "output": "2"
+      },
+      {
+        "input": "10 0\n1000000000 1000000000 null 294967296 null 1000000000 null 1000000000 null 1000000000",
+        "output": "0"
+      },
+      {
+        "input": "5 0\n0 0 0 0 0",
+        "output": "11"
+      }
+    ],
+    "hint_text": "只能从父到子一路往下（直链不能拐弯）= 树上「560. 和为 K 的子数组」！用 `long long` 前缀和哈希表，离开节点时千万别忘回溯 `cnt[cur]--`！",
+    "solution_intuition": "### 核心直觉：树上版「560. 和为 K 的子数组」（`O(n)` 降维打击！）\n先对比一下 437 和 124 的本质区别：\n- **437 题**：路径只能**从父到子一路往下（直链，绝不拐弯）**！站在任意当前节点 `u` 往上看，从根到 `u` 就是一条一维数组——想找以 `u` 结尾、和为 `targetSum` 的一段路径，等价于在祖先里找有多少个前缀和等于 **`curSum - targetSum`**！\n- **124 题**：允许在任意节点倒 V 字拐弯，所以 124 不能用前缀和，必须用后序分治。\n\n### 写对本题必须牢记的 **4 条生死线**\n1. **初始化 `cnt[0] = 1`**：代表从根节点本身开始算的空前缀和 `0`，这样根到当前节点整段恰好等于 `targetSum` 时才能被统计到！\n2. **先查表、再登记**：先 `ans += cnt[cur - target]`（注意用 `find` 避免无效插 key），再 `cnt[cur]++`！如果顺序颠倒，当 `targetSum == 0` 时会把空路径自己算进去！\n3. **离开当前节点必须回溯 `cnt[cur]--`（本题最核心！）**：如果不回溯，左子树留下的前缀和会留存在全局哈希表里，**污染右子树**，算出跨分支的假路径！\n4. **前缀和必须开 `long long`**：节点值高达 `10^9`，几个节点一累加立刻爆 32 位 `int`（评测第 5 个用例专门卡 `int` 溢出！）。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildTree(const vector<string>& tokens) {\n    int n = (int)tokens.size();\n    if (n == 0 || tokens[0] == \"null\") return nullptr;\n    TreeNode* root = new TreeNode(stoi(tokens[0]));\n    queue<TreeNode*> q;\n    q.push(root);\n    int idx = 1;\n    while (!q.empty() && idx < n) {\n        TreeNode* cur = q.front();\n        q.pop();\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->left = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->left);\n        }\n        idx++;\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->right = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->right);\n        }\n        idx++;\n    }\n    return root;\n}\n\nunordered_map<long long, int> prefixCnt;\nlong long totalPaths = 0;\nlong long targetVal = 0;\n\nvoid dfs(TreeNode* root, long long curSum) {\n    if (!root) return;\n    curSum += root->val;\n    auto it = prefixCnt.find(curSum - targetVal);\n    if (it != prefixCnt.end()) {\n        totalPaths += it->second;\n    }\n    prefixCnt[curSum]++;\n    dfs(root->left, curSum);\n    dfs(root->right, curSum);\n    prefixCnt[curSum]--;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    long long targetSum;\n    if (!(cin >> n >> targetSum)) return 0;\n    vector<string> tokens(n);\n    for (int i = 0; i < n; i++) cin >> tokens[i];\n    TreeNode* root = buildTree(tokens);\n    prefixCnt.clear();\n    prefixCnt[0] = 1;\n    totalPaths = 0;\n    targetVal = targetSum;\n    dfs(root, 0);\n    cout << totalPaths << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-236",
+    "lc_num": 236,
+    "order_idx": 49,
+    "title": "二叉树的最近公共祖先",
+    "category": "二叉树",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二叉树",
+      "LCA",
+      "分治",
+      "契约递归"
+    ],
+    "statement": "给定一个二叉树，找到该树中两个指定节点 `p` 和 `q` 的**最近公共祖先（LCA）**。\n\n最近公共祖先定义为：对于有根树 `T` 的两个节点 `p`、`q`，最近公共祖先表示为一个节点 `x`，满足 `x` 是 `p`、`q` 的祖先且 `x` 的深度尽可能大（**一个节点也可以是它自己的祖先**）。\n题目保证树中所有节点的值互不相同，且 `p` 和 `q` 均存在于给定的二叉树中。",
+    "input_format": "第一行三个整数 `n pVal qVal`，分别表示层序遍历 token 总数、目标节点 `p` 的值和目标节点 `q` 的值。\n第二行包含 `n` 个用空格分隔的层序遍历 token（`null` 表示缺失子节点）。",
+    "output_format": "输出一个整数，表示最近公共祖先节点的值。",
+    "constraints_text": "2 <= 树中节点数 <= 10^5；-10^9 <= Node.val <= 10^9；所有 Node.val 互不相同；p != q 且均存在于树中。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "11 5 1\n3 5 1 6 2 0 8 null null 7 4",
+        "output": "3",
+        "explanation": "节点 5 和节点 1 分别在根节点 3 的左右子树中，最近公共祖先是 3。"
+      },
+      {
+        "input": "11 5 4\n3 5 1 6 2 0 8 null null 7 4",
+        "output": "5",
+        "explanation": "节点 4 在节点 5 的子树中，一个节点可以是自己的祖先，故 LCA 为 5。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "11 5 1\n3 5 1 6 2 0 8 null null 7 4",
+        "output": "3"
+      },
+      {
+        "input": "11 5 4\n3 5 1 6 2 0 8 null null 7 4",
+        "output": "5"
+      },
+      {
+        "input": "11 7 4\n3 5 1 6 2 0 8 null null 7 4",
+        "output": "2"
+      },
+      {
+        "input": "2 1 2\n1 2",
+        "output": "1"
+      },
+      {
+        "input": "11 6 8\n3 5 1 6 2 0 8 null null 7 4",
+        "output": "3"
+      }
+    ],
+    "hint_text": "把递归函数想象成「向上汇报的侦察兵」：子树同时有 p、q 就报 LCA，只有一个就报找到的那个，都没有就报 nullptr！",
+    "solution_intuition": "### 核心直觉：二叉树递归封神 6 行！（「向上汇报的侦察兵」契约）\n这道题是整个二叉树专题里最值得反复回味的经典，全靠**先写死契约**推出来！\n题目保证 `p` 和 `q` 一定都在树里。让 `lowestCommonAncestor(root, p, q)` 当一个侦察兵：\n- 如果当前子树里 **同时有 `p` 和 `q`** → 返回它们的 **LCA**；\n- 如果当前子树里 **只有 `p` 或 `q` 其中一个** → 返回**找到的那个节点**；\n- 如果 **两个都没有** → 返回 **`nullptr`**。\n\n### 最容易困惑的 1 行终止条件，彻底讲透！\n```cpp\nif (root == nullptr || root == p || root == q) return root;\n```\n遇到 `p` 立刻直接返回 `p`、**根本不继续往下搜**，万一 `q` 就在 `p` 下面怎么办？\n- **情况 A（`q` 真在 `p` 下面）**：那它们的 LCA 本来就是 `p` 自己！另一边子树一定搜不到 `q`（返回 `nullptr`），于是 `p` 会一路绿灯被传到最顶层成为最终答案！\n- **情况 B（`q` 在另一边的子树里）**：那这边把 `p` 上报上去，另一边把 `q` 上报上去，两人在上方某个祖先 `u` 汇合时触发 **`if (left && right) return root;`**，`u` 立刻加冕为 LCA！\n\n剩下只需 1 行：`return left ? left : right;` —— 谁非空就把谁继续往上传，全程 6 行代码滴水不漏！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildTree(const vector<string>& tokens) {\n    int n = (int)tokens.size();\n    if (n == 0 || tokens[0] == \"null\") return nullptr;\n    TreeNode* root = new TreeNode(stoi(tokens[0]));\n    queue<TreeNode*> q;\n    q.push(root);\n    int idx = 1;\n    while (!q.empty() && idx < n) {\n        TreeNode* cur = q.front();\n        q.pop();\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->left = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->left);\n        }\n        idx++;\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->right = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->right);\n        }\n        idx++;\n    }\n    return root;\n}\n\nTreeNode* findNode(TreeNode* root, int target) {\n    if (!root) return nullptr;\n    if (root->val == target) return root;\n    TreeNode* left = findNode(root->left, target);\n    if (left) return left;\n    return findNode(root->right, target);\n}\n\nTreeNode* lowestCommonAncestor(TreeNode* root, TreeNode* p, TreeNode* q) {\n    if (root == nullptr || root == p || root == q) return root;\n    TreeNode* left = lowestCommonAncestor(root->left, p, q);\n    TreeNode* right = lowestCommonAncestor(root->right, p, q);\n    if (left && right) return root;\n    return left ? left : right;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n, pVal, qVal;\n    if (!(cin >> n >> pVal >> qVal)) return 0;\n    vector<string> tokens(n);\n    for (int i = 0; i < n; i++) cin >> tokens[i];\n    TreeNode* root = buildTree(tokens);\n    TreeNode* p = findNode(root, pVal);\n    TreeNode* q = findNode(root, qVal);\n    TreeNode* lca = lowestCommonAncestor(root, p, q);\n    cout << lca->val << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-124",
+    "lc_num": 124,
+    "order_idx": 50,
+    "title": "二叉树中的最大路径和",
+    "category": "二叉树",
+    "difficulty": "困难",
+    "source": "hot100",
+    "is_must_memorize": true,
+    "tags": [
+      "二叉树",
+      "分治",
+      "树形DP",
+      "后序遍历"
+    ],
+    "statement": "二叉树中的**路径**被定义为一条节点序列，序列中每对相邻节点之间都存在一条边。同一个节点在一条路径序列中**至多出现一次**。该路径**至少包含一个节点**，且不一定经过根节点。\n\n**路径和**是路径中各节点值的总和。给你一个二叉树的根节点 `root`，返回其**最大路径和**。",
+    "input_format": "第一行一个正整数 `n`，表示层序遍历 token 总数。\n第二行包含 `n` 个用空格分隔的层序遍历 token（`null` 表示缺失子节点）。",
+    "output_format": "输出一个整数，表示该二叉树的最大路径和。",
+    "constraints_text": "1 <= 树中节点数 <= 3 * 10^4；-1000 <= Node.val <= 1000。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "3\n1 2 3",
+        "output": "6",
+        "explanation": "最优路径是 2 -> 1 -> 3，路径和为 2 + 1 + 3 = 6。"
+      },
+      {
+        "input": "7\n-10 9 20 null null 15 7",
+        "output": "42",
+        "explanation": "最优路径在节点 20 处拐弯：15 -> 20 -> 7，路径和为 15 + 20 + 7 = 42。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "3\n1 2 3",
+        "output": "6"
+      },
+      {
+        "input": "7\n-10 9 20 null null 15 7",
+        "output": "42"
+      },
+      {
+        "input": "1\n-3",
+        "output": "-3"
+      },
+      {
+        "input": "3\n2 -1 -2",
+        "output": "2"
+      },
+      {
+        "input": "7\n-10 -9 -20 null null -15 -7",
+        "output": "-7"
+      },
+      {
+        "input": "9\n5 4 8 11 null 13 4 7 2",
+        "output": "48"
+      }
+    ],
+    "hint_text": "这是 543 题「二叉树的直径」的亲兄弟！负贡献的子树直接 `max(0, ...)` 舍弃，在当前节点拐弯刷全局，向上只汇报单边最大贡献。",
+    "solution_intuition": "### 核心直觉：543 题的亲兄弟（切忌和 437 前缀和搞混！）\n- **为什么不能用 437 题的前缀和？** 因为 437 只能直着往下走，而 124 允许在任意节点**倒 V 字型拐弯**（如样例 2 的 `15 -> 20 -> 7`）！\n- **543 题一比一迁移**：把 543 题里的「子树最大边数」换成「子树最大单边路径和」，只需要再多加 1 个小聪明——**负贡献直接一刀切！**\n\n### 3 步写出后序分治（10 行秒杀 Hard！）\n定义 `maxGain(u)`：**必须从 `u` 出发、只能往左或往右选一条单边往下走的最大路径和**。\n1. **负贡献直接丢掉**：\n   - `int leftGain = max(0, maxGain(u->left));`\n   - `int rightGain = max(0, maxGain(u->right));`\n   *(如果某边子树拼出来最大都是负数，拖后腿不如不走，当作 `0`！)*\n2. **在 `u` 处倒 V 字拐弯，刷新全局答案**：\n   - `bestSum = max(bestSum, u->val + leftGain + rightGain);`\n3. **向父节点汇报单边最大贡献（路径不能分叉！）**：\n   - `return u->val + max(leftGain, rightGain);`\n\n### 必踩坑提醒\n- **全局答案 `bestSum` 必须初始化为 `INT_MIN`，绝对不能初始化为 `0`！** 题目要求路径至少含 1 个节点，如果整棵树全是负数（如 `[-3]`），答案必须是 `-3` 而不是 `0`！",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct TreeNode {\n    int val;\n    TreeNode* left;\n    TreeNode* right;\n    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}\n};\n\nTreeNode* buildTree(const vector<string>& tokens) {\n    int n = (int)tokens.size();\n    if (n == 0 || tokens[0] == \"null\") return nullptr;\n    TreeNode* root = new TreeNode(stoi(tokens[0]));\n    queue<TreeNode*> q;\n    q.push(root);\n    int idx = 1;\n    while (!q.empty() && idx < n) {\n        TreeNode* cur = q.front();\n        q.pop();\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->left = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->left);\n        }\n        idx++;\n        if (idx < n && tokens[idx] != \"null\") {\n            cur->right = new TreeNode(stoi(tokens[idx]));\n            q.push(cur->right);\n        }\n        idx++;\n    }\n    return root;\n}\n\nint bestSum = INT_MIN;\n\nint maxGain(TreeNode* root) {\n    if (!root) return 0;\n    int leftGain = max(0, maxGain(root->left));\n    int rightGain = max(0, maxGain(root->right));\n    bestSum = max(bestSum, root->val + leftGain + rightGain);\n    return root->val + max(leftGain, rightGain);\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<string> tokens(n);\n    for (int i = 0; i < n; i++) cin >> tokens[i];\n    TreeNode* root = buildTree(tokens);\n    bestSum = INT_MIN;\n    maxGain(root);\n    cout << bestSum << '\\n';\n    return 0;\n}\n"
+  }
+]

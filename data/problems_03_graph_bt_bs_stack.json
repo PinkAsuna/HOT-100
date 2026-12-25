@@ -1,0 +1,1391 @@
+[
+  {
+    "id": "LC-200",
+    "lc_num": 200,
+    "order_idx": 51,
+    "title": "岛屿数量",
+    "category": "图论",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "图论",
+      "DFS",
+      "网格连通块"
+    ],
+    "statement": "给你一个由 `'1'`（陆地）和 `'0'`（水）组成的 `m × n` 二维网格，请你计算网格中**岛屿的数量**。\n\n岛屿总是被水包围，并且每座岛屿只能由水平方向和/或竖直方向上相邻的陆地连接形成。\n\n此外，你可以假设该网格的四条边均被水包围。",
+    "input_format": "第一行包含两个整数 `m` 和 `n`，表示网格的行数和列数。\n接下来 `m` 行，每行一个长度为 `n` 的字符串，仅由字符 `'0'` 和 `'1'` 组成。",
+    "output_format": "输出一个整数，表示岛屿的数量。",
+    "constraints_text": "1 <= m, n <= 300；grid[i][j] 仅为 '0' 或 '1'。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "4 5\n11110\n11010\n11000\n00000\n",
+        "output": "1",
+        "explanation": "左上角的所有 '1' 上下左右连通，构成 1 座岛屿。"
+      },
+      {
+        "input": "4 5\n11000\n11000\n00100\n00011\n",
+        "output": "3",
+        "explanation": "左上角 4 格、中间 1 格、右下角 2 格互不四连通，共 3 座岛屿。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "4 5\n11110\n11010\n11000\n00000\n",
+        "output": "1"
+      },
+      {
+        "input": "4 5\n11000\n11000\n00100\n00011\n",
+        "output": "3"
+      },
+      {
+        "input": "3 3\n000\n000\n000\n",
+        "output": "0"
+      },
+      {
+        "input": "1 1\n1\n",
+        "output": "1"
+      },
+      {
+        "input": "3 3\n101\n010\n101\n",
+        "output": "5"
+      },
+      {
+        "input": "4 5\n11111\n00001\n11101\n10111\n",
+        "output": "1"
+      }
+    ],
+    "hint_text": "每发现一个未访问的 `'1'`，答案加 1，然后立刻用 DFS 把与它连通的整座岛全部“沉海”改成 `'0'`。",
+    "solution_intuition": "### 1. 选型铁律：只问“有几块/连不连通”，DFS 最短最爽\n网格图题先看问什么：\n- **问有几块连通块 / 最大面积** → 直接 **DFS 沉岛**，代码极短；\n- **问最少几步 / 最短几分钟**（如 LC-994）→ 必须用 **BFS 队列**。\n\n### 2. 核心步骤（原地沉岛，无需额外 `visited` 数组）\n1. 双层循环遍历整个网格，每遇到一个 `'1'`，说明发现了一座全新岛屿，`ans++`；\n2. 立即调用 `dfs(r, c)`，在 `dfs` **开头先判越界和非陆地**（`r < 0 || r >= m || c < 0 || c >= n || grid[r][c] != '1'` 直接 `return`）；\n3. 把当前格子直接改成 `'0'`（沉岛标记已访问），再向四个方向递归。\n\n### 3. 复杂度与避坑\n- 每个格子最多被访问常数次，时间复杂度 `O(m × n)`，递归栈空间最坏 `O(m × n)`。\n- **避坑**：切记在递归四方向**之前**就把 `grid[r][c] = '0'` 改掉，否则相邻两个 `'1'` 会来回横跳导致栈溢出（RE）。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint m, n;\nvector<string> grid;\nconst int dr[4] = {-1, 1, 0, 0};\nconst int dc[4] = {0, 0, -1, 1};\n\nvoid dfs(int r, int c) {\n    if (r < 0 || r >= m || c < 0 || c >= n || grid[r][c] != '1') return;\n    grid[r][c] = '0';\n    for (int d = 0; d < 4; ++d) {\n        dfs(r + dr[d], c + dc[d]);\n    }\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    if (!(cin >> m >> n)) return 0;\n    grid.resize(m);\n    for (int i = 0; i < m; ++i) cin >> grid[i];\n\n    int ans = 0;\n    for (int i = 0; i < m; ++i) {\n        for (int j = 0; j < n; ++j) {\n            if (grid[i][j] == '1') {\n                ++ans;\n                dfs(i, j);\n            }\n        }\n    }\n    cout << ans << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-994",
+    "lc_num": 994,
+    "order_idx": 52,
+    "title": "腐烂的橘子",
+    "category": "图论",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "图论",
+      "多源BFS",
+      "最短路"
+    ],
+    "statement": "在给定的 `m × n` 网格 `grid` 中，每个单元格可以有以下三个值之一：\n- 值 `0` 代表空单元格；\n- 值 `1` 代表新鲜橘子；\n- 值 `2` 代表腐烂的橘子。\n\n每分钟，腐烂的橘子**周围 4 个方向上相邻**的新鲜橘子都会腐烂。\n\n返回直到单元格中没有新鲜橘子为止所必须经过的**最小分钟数**。如果不可能，返回 `-1`。",
+    "input_format": "第一行包含两个整数 `m` 和 `n`。\n接下来 `m` 行，每行 `n` 个空格分隔的整数（`0`、`1` 或 `2`）。",
+    "output_format": "输出一个整数，表示全部腐烂所需的最少分钟数；若存在永远无法腐烂的新鲜橘子，输出 `-1`。",
+    "constraints_text": "1 <= m, n <= 10；grid[i][j] 仅为 0、1 或 2。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "3 3\n2 1 1\n1 1 0\n0 1 1\n",
+        "output": "4",
+        "explanation": "从 (0,0) 的烂橘子出发，按水波纹逐层扩散，第 4 分钟右下角 (2,2) 腐烂。"
+      },
+      {
+        "input": "3 3\n2 1 1\n0 1 1\n1 0 1\n",
+        "output": "-1",
+        "explanation": "左下角 (2,0) 的新鲜橘子被空单元格隔开，永远不会被腐烂。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "3 3\n2 1 1\n1 1 0\n0 1 1\n",
+        "output": "4"
+      },
+      {
+        "input": "3 3\n2 1 1\n0 1 1\n1 0 1\n",
+        "output": "-1"
+      },
+      {
+        "input": "1 2\n0 2\n",
+        "output": "0"
+      },
+      {
+        "input": "2 2\n0 0\n0 0\n",
+        "output": "0"
+      },
+      {
+        "input": "1 2\n1 1\n",
+        "output": "-1"
+      },
+      {
+        "input": "1 5\n2 1 1 1 2\n",
+        "output": "2"
+      }
+    ],
+    "hint_text": "求“最少分钟数 + 多起点同时扩散”必须用多源 BFS：先把所有初始的 `2` 一起入队，再按层扩展，每扩一层分钟数 +1。",
+    "solution_intuition": "### 1. 为什么必须用多源 BFS（绝不用 DFS）？\n这道题 = **层序遍历（锁 `q.size()`，每层 = 1 分钟）** + **网格四方向扩散**。\n所有初始为 `2` 的腐烂橘子在同一时刻（第 0 分钟）一起入队，像多颗石子同时落水产生的水波纹一样逐层外扩，第一次波及到某个新鲜橘子时必然是最短时间。\n\n### 2. 彻底消灭 2 个高频 WA 坑\n1. **孤岛新鲜橘子**：一开始顺手统计新鲜橘子总数 `fresh`，每腐烂一个就 `fresh--`；BFS 结束后只要 `fresh > 0`，立刻输出 `-1`。\n2. **多算最后 1 分钟**：如果最后一批新鲜橘子刚烂完（`fresh` 变 `0`），它们还在队列里；若只写 `while (!q.empty())` 就会多空转一层！\n   - **一行神技**：循环条件直接写 `while (!q.empty() && fresh > 0)`！\n   - 同时天然兼容“一开始就没有新鲜橘子（`fresh == 0`）”的边界，直接不进循环输出 `0`。\n\n### 3. 复杂度\n每个格子最多入队一次，时间与空间复杂度均为 `O(m × n)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int m, n;\n    if (!(cin >> m >> n)) return 0;\n    vector<vector<int>> grid(m, vector<int>(n));\n    queue<pair<int, int>> q;\n    int fresh = 0;\n    for (int i = 0; i < m; ++i) {\n        for (int j = 0; j < n; ++j) {\n            cin >> grid[i][j];\n            if (grid[i][j] == 2) q.push({i, j});\n            else if (grid[i][j] == 1) ++fresh;\n        }\n    }\n\n    const int dr[4] = {-1, 1, 0, 0};\n    const int dc[4] = {0, 0, -1, 1};\n    int minutes = 0;\n    while (!q.empty() && fresh > 0) {\n        int sz = (int)q.size();\n        for (int s = 0; s < sz; ++s) {\n            pair<int, int> cur = q.front();\n            q.pop();\n            int r = cur.first, c = cur.second;\n            for (int d = 0; d < 4; ++d) {\n                int nr = r + dr[d], nc = c + dc[d];\n                if (nr < 0 || nr >= m || nc < 0 || nc >= n) continue;\n                if (grid[nr][nc] != 1) continue;\n                grid[nr][nc] = 2;\n                --fresh;\n                q.push({nr, nc});\n            }\n        }\n        ++minutes;\n    }\n\n    cout << (fresh == 0 ? minutes : -1) << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-207",
+    "lc_num": 207,
+    "order_idx": 53,
+    "title": "课程表",
+    "category": "图论",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "图论",
+      "拓扑排序",
+      "BFS",
+      "判环"
+    ],
+    "statement": "你这个学期必须选修 `numCourses` 门课程，记为 `0` 到 `numCourses - 1`。\n\n在选修某些课程之前需要一些先修课程。先修课程关系以 `m` 对二元组 `(a, b)` 给出：如果要学习课程 `a`，则**必须先学习课程 `b`**。\n\n请你判断是否可能完成所有课程的学习？如果可以，输出 `true`；否则，输出 `false`。",
+    "input_format": "第一行包含两个整数 `numCourses` 和 `m`，分别表示课程总数和先修依赖条数。\n接下来 `m` 行，每行两个整数 `a b`，表示学习 `a` 前必须先学习 `b`（即存在有向边 `b -> a`）。",
+    "output_format": "若可以修完所有课程，输出 `true`，否则输出 `false`。",
+    "constraints_text": "1 <= numCourses <= 2000；0 <= m <= 5000；0 <= a, b < numCourses。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "2 1\n1 0\n",
+        "output": "true",
+        "explanation": "先学课程 0，再学课程 1，可以完成全部 2 门课。"
+      },
+      {
+        "input": "2 2\n1 0\n0 1\n",
+        "output": "false",
+        "explanation": "课程 0 和课程 1 互为先修课，形成有向环，无法完成。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "2 1\n1 0\n",
+        "output": "true"
+      },
+      {
+        "input": "2 2\n1 0\n0 1\n",
+        "output": "false"
+      },
+      {
+        "input": "5 0\n",
+        "output": "true"
+      },
+      {
+        "input": "1 1\n0 0\n",
+        "output": "false"
+      },
+      {
+        "input": "4 4\n1 0\n2 0\n3 1\n3 2\n",
+        "output": "true"
+      },
+      {
+        "input": "5 4\n1 0\n2 1\n3 4\n4 3\n",
+        "output": "false"
+      }
+    ],
+    "hint_text": "有向图能否拓扑排序等价于图中是否有环：统计每门课的入度，用队列不断消去入度为 0 的课，看最终修完的课数是否等于 `numCourses`。",
+    "solution_intuition": "### 1. 本质：有向图拓扑排序（Kahn 算法 / BFS 剥洋葱）\n把每条先修关系 `(a, b)` 建成有向边 **`b -> a`**（学完 `b` 才能解锁 `a`），同时让 `indeg[a]++`。\n\n### 2. 三步模板\n1. 把所有初始入度 `indeg[i] == 0` 的课程（不需要先修课）全推进队列 `q`；\n2. 每次队头弹出 `u`，已修课程数 `learned++`；遍历 `u` 的所有后继课程 `v`，令 `indeg[v]--`，一旦 `indeg[v] == 0` 说明前置课全修完了，把 `v` 入队；\n3. 队列空后，如果 `learned == numCourses` 说明无环可全部修完（`true`），否则说明有环卡死（`false`）。\n\n### 3. 高频避坑\n- **一定用范围 `for (int nxt : graph[u])`** 遍历邻接表！千万别手滑用下标 `i` 去减 `indeg[i]`（`i` 是邻接表下标，不是课程编号）。\n- 注意建边方向：`a` 依赖 `b`，所以是 `graph[b].push_back(a)` 和 `indeg[a]++`。\n- 时间复杂度 `O(V + E)`，空间复杂度 `O(V + E)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int numCourses, m;\n    if (!(cin >> numCourses >> m)) return 0;\n    vector<vector<int>> graph(numCourses);\n    vector<int> indeg(numCourses, 0);\n    for (int i = 0; i < m; ++i) {\n        int a, b;\n        cin >> a >> b;\n        graph[b].push_back(a);\n        ++indeg[a];\n    }\n\n    queue<int> q;\n    for (int i = 0; i < numCourses; ++i) {\n        if (indeg[i] == 0) q.push(i);\n    }\n\n    int learned = 0;\n    while (!q.empty()) {\n        int u = q.front();\n        q.pop();\n        ++learned;\n        for (int nxt : graph[u]) {\n            if (--indeg[nxt] == 0) {\n                q.push(nxt);\n            }\n        }\n    }\n\n    cout << (learned == numCourses ? \"true\" : \"false\") << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-208",
+    "lc_num": 208,
+    "order_idx": 54,
+    "title": "实现 Trie (前缀树)",
+    "category": "图论",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "图论",
+      "前缀树",
+      "Trie",
+      "数据结构设计"
+    ],
+    "statement": "**Trie**（发音类似 \"try\"）或者说**前缀树**是一种树形数据结构，用于高效地存储和检索字符串数据集中的键。\n\n请你实现一个支持以下三种操作的 `Trie`：\n- `insert word`：向前缀树中插入字符串 `word`。\n- `search word`：如果字符串 `word` 在前缀树中（即此前被完整插入过），输出 `true`；否则输出 `false`。\n- `startsWith prefix`：如果之前已经插入的字符串中，有任意一个以 `prefix` 为前缀，输出 `true`；否则输出 `false`。",
+    "input_format": "第一行一个整数 `q`，表示操作总数。\n接下来 `q` 行，每行为 `insert word`、`search word` 或 `startsWith prefix` 之一，字符串仅含小写英文字母。",
+    "output_format": "对于每一次 `search` 和 `startsWith` 操作，按顺序各输出一行 `true` 或 `false`（`insert` 操作无输出）。",
+    "constraints_text": "1 <= q <= 3 * 10^4；1 <= word.length, prefix.length <= 2000；字符均为小写英文字母 'a'-'z'。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "6\ninsert apple\nsearch apple\nsearch app\nstartsWith app\ninsert app\nsearch app\n",
+        "output": "true\nfalse\ntrue\ntrue",
+        "explanation": "插入 apple 后，search apple 为 true，search app 为 false（不是完整词），startsWith app 为 true；再插入 app 后 search app 变为 true。"
+      },
+      {
+        "input": "6\ninsert hello\nstartsWith hell\nsearch hell\nstartsWith hex\ninsert hell\nsearch hell\n",
+        "output": "true\nfalse\nfalse\ntrue",
+        "explanation": "hell 最初仅是 hello 的前缀，插入 hell 后才标记 isEnd = true。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "6\ninsert apple\nsearch apple\nsearch app\nstartsWith app\ninsert app\nsearch app\n",
+        "output": "true\nfalse\ntrue\ntrue"
+      },
+      {
+        "input": "6\ninsert hello\nstartsWith hell\nsearch hell\nstartsWith hex\ninsert hell\nsearch hell\n",
+        "output": "true\nfalse\nfalse\ntrue"
+      },
+      {
+        "input": "4\nsearch a\nstartsWith a\ninsert a\nsearch a\n",
+        "output": "false\nfalse\ntrue"
+      },
+      {
+        "input": "8\ninsert ab\ninsert abc\ninsert abd\nstartsWith ab\nsearch ab\nsearch a\nsearch abe\nsearch abd\n",
+        "output": "true\ntrue\nfalse\nfalse\ntrue"
+      },
+      {
+        "input": "5\ninsert zzz\ninsert zzz\nsearch zzz\nstartsWith zz\nsearch zzzz\n",
+        "output": "true\ntrue\nfalse"
+      }
+    ],
+    "hint_text": "把 Trie 想象成一棵 26 叉字典树：每个节点存 `Node* next[26]` 和 `bool isEnd`，`search` 和 `startsWith` 可以复用同一个 `findNode` 走树函数。",
+    "solution_intuition": "### 1. 什么是前缀树（Trie）？\n就是一棵 **26 叉树**，字符不直接存在节点里，而是存在**边**（`next[c - 'a']` 指针槽位）上：\n- 节点结构只需要两样东西：`Node* next[26] = {};`（全初始化为 `nullptr`）和 `bool isEnd = false;`（标记是不是某个完整单词的结尾）。\n- 在 `class Trie` 中直接写 `Node* root = new Node();`，整棵树的所有成员函数都能直接访问 `root`。\n\n### 2. 三大操作一眼复用\n- **`insert(word)`**：从 `root` 出发逐字符往下走，如果 `cur->next[idx] == nullptr` 就 `new Node()` 开路，走完后置 `cur->isEnd = true`。\n- **`findNode(s)`**：从 `root` 出发顺着 `s` 往下走，中途断路立刻返回 `nullptr`，走完返回终点节点 `cur`。\n- **`startsWith(prefix)`**：`findNode(prefix) != nullptr`（只要路没断就是有效前缀）。\n- **`search(word)`**：`Node* p = findNode(word); return p != nullptr && p->isEnd;`（路不断且终点打了 `isEnd` 标记）。\n\n### 3. 复杂度\n单次操作时间复杂度仅与字符串长度有关：`O(|S|)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nclass Trie {\n    struct Node {\n        Node* next[26] = {};\n        bool isEnd = false;\n    };\n    Node* root = new Node();\n\n    Node* findNode(const string& s) {\n        Node* cur = root;\n        for (char c : s) {\n            int idx = c - 'a';\n            if (!cur->next[idx]) return nullptr;\n            cur = cur->next[idx];\n        }\n        return cur;\n    }\n\npublic:\n    void insert(const string& word) {\n        Node* cur = root;\n        for (char c : word) {\n            int idx = c - 'a';\n            if (!cur->next[idx]) cur->next[idx] = new Node();\n            cur = cur->next[idx];\n        }\n        cur->isEnd = true;\n    }\n\n    bool search(const string& word) {\n        Node* p = findNode(word);\n        return p != nullptr && p->isEnd;\n    }\n\n    bool startsWith(const string& prefix) {\n        return findNode(prefix) != nullptr;\n    }\n};\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int q;\n    if (!(cin >> q)) return 0;\n    Trie trie;\n    for (int i = 0; i < q; ++i) {\n        string op, arg;\n        cin >> op >> arg;\n        if (op == \"insert\") {\n            trie.insert(arg);\n        } else if (op == \"search\") {\n            cout << (trie.search(arg) ? \"true\" : \"false\") << '\\n';\n        } else if (op == \"startsWith\") {\n            cout << (trie.startsWith(arg) ? \"true\" : \"false\") << '\\n';\n        }\n    }\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-46",
+    "lc_num": 46,
+    "order_idx": 55,
+    "title": "全排列",
+    "category": "回溯",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "回溯",
+      "排列",
+      "DFS"
+    ],
+    "statement": "给定一个**不含重复数字**的数组 `nums`，返回其**所有可能的全排列**。\n\n你可以按**任意顺序**输出所有排列。",
+    "input_format": "第一行一个整数 `n`，表示数组长度。\n第二行 `n` 个互不相同的整数。",
+    "output_format": "输出所有全排列，每行一个排列，数字之间用单个空格分隔（行顺序任意）。",
+    "constraints_text": "1 <= n <= 6；-10 <= nums[i] <= 10；nums 中的所有整数互不相同。",
+    "judge_mode": "unordered_int_sequences",
+    "sample_cases": [
+      {
+        "input": "3\n1 2 3\n",
+        "output": "1 2 3\n1 3 2\n2 1 3\n2 3 1\n3 1 2\n3 2 1",
+        "explanation": "3 个互不相同的数字共有 3! = 6 种全排列。"
+      },
+      {
+        "input": "2\n0 1\n",
+        "output": "0 1\n1 0",
+        "explanation": "2 个数字共有 2! = 2 种排列：0 1 和 1 0。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "3\n1 2 3\n",
+        "output": "1 2 3\n1 3 2\n2 1 3\n2 3 1\n3 1 2\n3 2 1"
+      },
+      {
+        "input": "2\n0 1\n",
+        "output": "0 1\n1 0"
+      },
+      {
+        "input": "1\n5\n",
+        "output": "5"
+      },
+      {
+        "input": "3\n-1 0 2\n",
+        "output": "-1 0 2\n-1 2 0\n0 -1 2\n0 2 -1\n2 -1 0\n2 0 -1"
+      },
+      {
+        "input": "4\n1 2 3 4\n",
+        "output": "1 2 3 4\n1 2 4 3\n1 3 2 4\n1 3 4 2\n1 4 2 3\n1 4 3 2\n2 1 3 4\n2 1 4 3\n2 3 1 4\n2 3 4 1\n2 4 1 3\n2 4 3 1\n3 1 2 4\n3 1 4 2\n3 2 1 4\n3 2 4 1\n3 4 1 2\n3 4 2 1\n4 1 2 3\n4 1 3 2\n4 2 1 3\n4 2 3 1\n4 3 1 2\n4 3 2 1"
+      }
+    ],
+    "hint_text": "排列讲究顺序（`[1,2]` 与 `[2,1]` 不同），所以每层都从下标 `0` 枚举，用 `used[i]` 标记已选过的数字，回溯时对称撤销。",
+    "solution_intuition": "### 1. 回溯两句黄金口诀\n> **网格走步在 `dfs` 开头判越界；数组/字符串选择在 `dfs` 开头判终点，在 `for` 里先判合法再 `push_back`！**\n\n本题属于**数组选择型回溯**：\n- **`dfs` 开头判终点**：当 `path.size() == n`，说明 `n` 个坑位全填满了，直接输出当前 `path` 并 `return`。\n- **`for` 循环里先判合法再 `push_back`**：因为排列讲究顺序，每层从 `i = 0` 扫到 `n - 1`；先判 `if (used[i]) continue;`（保证不重复选同一个数），合法后再 `used[i] = 1; path.push_back(nums[i]);`，递归回来立刻对称恢复现场 `path.pop_back(); used[i] = 0;`。\n\n### 2. 复杂度\n共 `n!` 个排列，每个输出耗时 `O(n)`，总时间复杂度 `O(n × n!)`，递归与状态空间 `O(n)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint n;\nvector<int> nums, path, used;\n\nvoid dfs() {\n    if ((int)path.size() == n) {\n        for (int i = 0; i < n; ++i) {\n            if (i) cout << ' ';\n            cout << path[i];\n        }\n        cout << '\\n';\n        return;\n    }\n    for (int i = 0; i < n; ++i) {\n        if (used[i]) continue;\n        used[i] = 1;\n        path.push_back(nums[i]);\n        dfs();\n        path.pop_back();\n        used[i] = 0;\n    }\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    if (!(cin >> n)) return 0;\n    nums.resize(n);\n    used.assign(n, 0);\n    for (int i = 0; i < n; ++i) cin >> nums[i];\n    dfs();\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-78",
+    "lc_num": 78,
+    "order_idx": 56,
+    "title": "子集",
+    "category": "回溯",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "回溯",
+      "子集",
+      "组合"
+    ],
+    "statement": "给你一个整数数组 `nums`，数组中的元素**互不相同**。返回该数组所有可能的子集（幂集）。\n\n解集不能包含重复的子集。你可以按任意顺序输出解集。",
+    "input_format": "第一行一个整数 `n`，表示数组长度。\n第二行 `n` 个互不相同的整数。",
+    "output_format": "每行输出一个子集，子集内数字用单个空格分隔（子集间及子集内顺序任意）。\n**特别约定**：空集请单独输出一行 `EMPTY`。",
+    "constraints_text": "1 <= n <= 10；-10 <= nums[i] <= 10；nums 中的所有元素互不相同。",
+    "judge_mode": "unordered_int_lists",
+    "sample_cases": [
+      {
+        "input": "3\n1 2 3\n",
+        "output": "EMPTY\n1\n2\n3\n1 2\n1 3\n2 3\n1 2 3",
+        "explanation": "长度为 3 的数组共有 2^3 = 8 个子集，空集记为 EMPTY。"
+      },
+      {
+        "input": "1\n0\n",
+        "output": "EMPTY\n0",
+        "explanation": "共有空集 EMPTY 和 {0} 两个子集。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "3\n1 2 3\n",
+        "output": "EMPTY\n1\n2\n3\n1 2\n1 3\n2 3\n1 2 3"
+      },
+      {
+        "input": "1\n0\n",
+        "output": "EMPTY\n0"
+      },
+      {
+        "input": "2\n-3 5\n",
+        "output": "EMPTY\n-3\n5\n-3 5"
+      },
+      {
+        "input": "4\n1 2 3 4\n",
+        "output": "EMPTY\n1\n2\n3\n4\n1 2\n1 3\n1 4\n2 3\n2 4\n3 4\n1 2 3\n1 2 4\n1 3 4\n2 3 4\n1 2 3 4"
+      },
+      {
+        "input": "3\n10 -1 4\n",
+        "output": "EMPTY\n10\n-1\n4\n10 -1\n10 4\n-1 4\n10 -1 4"
+      }
+    ],
+    "hint_text": "子集不讲究顺序且长度不固定：不需要 `used`，改用 `start` 参数保证“只往后选，绝不回头”，且每次进入 `dfs` 就立刻记录当前 `path`。",
+    "solution_intuition": "### 1. 回溯两句黄金口诀\n> **网格走步在 `dfs` 开头判越界；数组/字符串选择在 `dfs` 开头判终点，在 `for` 里先判合法再 `push_back`！**\n\n### 2. 子集与全排列（LC-46）的 2 个本质区别\n1. **不讲究顺序**：`[1, 2]` 和 `[2, 1]` 是同一个子集 → **不用 `used`**，改传 `start` 下标，在 `for (int i = start; i < n; ++i)` 里强制“只往后选，绝不回头”（合法性由 `i >= start` 天然保证），然后 `push_back`、`dfs(i + 1)`、`pop_back`。\n2. **每个节点都是终点**：长度可以是 `0, 1, ..., n`，所以在 `dfs(start)` **开头无条件记录一次当前 `path`**（空集输出 `EMPTY`），然后继续往下选。\n\n### 3. 复杂度\n共 `2^n` 个子集，时间复杂度 `O(n × 2^n)`，递归栈空间 `O(n)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint n;\nvector<int> nums, path;\n\nvoid dfs(int start) {\n    if (path.empty()) {\n        cout << \"EMPTY\\n\";\n    } else {\n        for (int i = 0; i < (int)path.size(); ++i) {\n            if (i) cout << ' ';\n            cout << path[i];\n        }\n        cout << '\\n';\n    }\n    for (int i = start; i < n; ++i) {\n        path.push_back(nums[i]);\n        dfs(i + 1);\n        path.pop_back();\n    }\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    if (!(cin >> n)) return 0;\n    nums.resize(n);\n    for (int i = 0; i < n; ++i) cin >> nums[i];\n    dfs(0);\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-17",
+    "lc_num": 17,
+    "order_idx": 57,
+    "title": "电话号码的字母组合",
+    "category": "回溯",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "回溯",
+      "字符串",
+      "组合"
+    ],
+    "statement": "给定一个仅包含数字 `'2'`–`'9'` 的字符串，返回所有它能表示的字母组合。答案可以按**任意顺序**返回。\n\n数字到字母的映射与九宫格电话按键相同：\n- `2`: `abc`，`3`: `def`，`4`: `ghi`，`5`: `jkl`\n- `6`: `mno`，`7`: `pqrs`，`8`: `tuv`，`9`: `wxyz`\n\n在 ACM 输入模式下，如果原字符串为空，输入将给出 `NONE`，此时请输出 `EMPTY`。",
+    "input_format": "一行一个字符串 `digits`（由 `'2'`–`'9'` 组成），若为空串则输入 `NONE`。",
+    "output_format": "每行输出一种字母组合（顺序任意）；若输入为 `NONE`，输出一行 `EMPTY`。",
+    "constraints_text": "0 <= digits.length <= 4；digits[i] 为 '2'-'9'（空串用 NONE 表示）。",
+    "judge_mode": "unordered_lines",
+    "sample_cases": [
+      {
+        "input": "23\n",
+        "output": "ad\nae\naf\nbd\nbe\nbf\ncd\nce\ncf",
+        "explanation": "'2' 对应 abc，'3' 对应 def，笛卡尔积共 3 × 3 = 9 种组合。"
+      },
+      {
+        "input": "NONE\n",
+        "output": "EMPTY",
+        "explanation": "输入为空串时无任何字母组合，按约定输出 EMPTY。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "23\n",
+        "output": "ad\nae\naf\nbd\nbe\nbf\ncd\nce\ncf"
+      },
+      {
+        "input": "NONE\n",
+        "output": "EMPTY"
+      },
+      {
+        "input": "2\n",
+        "output": "a\nb\nc"
+      },
+      {
+        "input": "79\n",
+        "output": "pw\npx\npy\npz\nqw\nqx\nqy\nqz\nrw\nrx\nry\nrz\nsw\nsx\nsy\nsz"
+      },
+      {
+        "input": "234\n",
+        "output": "adg\nadh\nadi\naeg\naeh\naei\nafg\nafh\nafi\nbdg\nbdh\nbdi\nbeg\nbeh\nbei\nbfg\nbfh\nbfi\ncdg\ncdh\ncdi\nceg\nceh\ncei\ncfg\ncfh\ncfi"
+      }
+    ],
+    "hint_text": "第 `idx` 层递归专门决定 `digits[idx]` 选哪一个映射字母，注意特判空串 `NONE`。",
+    "solution_intuition": "### 1. 回溯两句黄金口诀\n> **网格走步在 `dfs` 开头判越界；数组/字符串选择在 `dfs` 开头判终点，在 `for` 里先判合法再 `push_back`！**\n\n### 2. 套用字符串选择模板\n- **空串特判**：如果输入为 `NONE`，直接输出 `EMPTY` 返回（否则进入 `dfs(0)` 会误把空字符串当成一个合法答案输出！）。\n- **`dfs(idx)` 开头判终点**：当 `idx == digits.size()`，所有数字位都已选好字母，输出 `path` 并 `return`。\n- **`for` 循环里枚举合法候选再 `push_back`**：取出当前数字对应的字母串 `letters = mp[digits[idx] - '0']`，逐个字符 `path.push_back(c)` → `dfs(idx + 1)` → `path.pop_back()`。\n\n### 3. 复杂度\n设串长为 `L`，最多 `4^L` 种组合，时间复杂度 `O(L × 4^L)`，空间复杂度 `O(L)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nconst string MP[10] = {\n    \"\", \"\", \"abc\", \"def\", \"ghi\", \"jkl\", \"mno\", \"pqrs\", \"tuv\", \"wxyz\"\n};\nstring digits, path;\n\nvoid dfs(int idx) {\n    if (idx == (int)digits.size()) {\n        cout << path << '\\n';\n        return;\n    }\n    const string& letters = MP[digits[idx] - '0'];\n    for (char c : letters) {\n        path.push_back(c);\n        dfs(idx + 1);\n        path.pop_back();\n    }\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    if (!(cin >> digits)) return 0;\n    if (digits == \"NONE\") {\n        cout << \"EMPTY\\n\";\n        return 0;\n    }\n    dfs(0);\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-39",
+    "lc_num": 39,
+    "order_idx": 58,
+    "title": "组合总和",
+    "category": "回溯",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "回溯",
+      "剪枝",
+      "组合"
+    ],
+    "statement": "给你一个**无重复元素**的正整数数组 `candidates` 和一个目标整数 `target`，找出 `candidates` 中可以使数字和为目标数 `target` 的**所有不同组合**。\n\n`candidates` 中的**同一个数字可以无限制重复被选取**。如果至少一个数字的被选数量不同，则两种组合是不同的。",
+    "input_format": "第一行两个整数 `n` 和 `target`。\n第二行 `n` 个互不相同的正整数，表示数组 `candidates`。",
+    "output_format": "每行输出一种合法组合，数字之间用单个空格分隔（组合间及组合内顺序任意）。\n如果不存在任何合法组合，输出一行 `EMPTY`。",
+    "constraints_text": "1 <= n <= 30；2 <= candidates[i] <= 40；1 <= target <= 40；保证组合总数少于 150 个。",
+    "judge_mode": "unordered_int_lists",
+    "sample_cases": [
+      {
+        "input": "4 7\n2 3 6 7\n",
+        "output": "2 2 3\n7",
+        "explanation": "2+2+3 = 7，7 = 7，仅这两种组合。"
+      },
+      {
+        "input": "3 8\n2 3 5\n",
+        "output": "2 2 2 2\n2 3 3\n3 5",
+        "explanation": "共有 2+2+2+2、2+3+3、3+5 三种组合。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "4 7\n2 3 6 7\n",
+        "output": "2 2 3\n7"
+      },
+      {
+        "input": "3 8\n2 3 5\n",
+        "output": "2 2 2 2\n2 3 3\n3 5"
+      },
+      {
+        "input": "1 1\n2\n",
+        "output": "EMPTY"
+      },
+      {
+        "input": "1 6\n2\n",
+        "output": "2 2 2"
+      },
+      {
+        "input": "4 9\n7 3 2 5\n",
+        "output": "2 2 2 3\n2 2 5\n2 7\n3 3 3"
+      }
+    ],
+    "hint_text": "先将 `candidates` 排序以便剪枝；因为允许重复选同一个数，递归传 `i` 而不是 `i + 1`，但仍通过 `start` 防止选出 `[2,3]` 和 `[3,2]` 这种重复组合。",
+    "solution_intuition": "### 1. 回溯两句黄金口诀\n> **网格走步在 `dfs` 开头判越界；数组/字符串选择在 `dfs` 开头判终点，在 `for` 里先判合法再 `push_back`！**\n\n### 2. 核心设计（排序剪枝 + 传 `i` 不传 `i + 1`）\n1. **先 `sort(cands)`**：让后面的数越来越大，只要当前数已经超标，后面全不用看了。\n2. **`dfs(start, remain)` 开头判终点**：若 `remain == 0`，记录当前 `path` 并 `return`。\n3. **`for (int i = start; i < n; ++i)` 先判合法再 `push_back`**：\n   - `if (cands[i] > remain) break;`（因为已排序，直接整层 `break` 剪枝！绝不把超标的数推进 `path`）；\n   - `path.push_back(cands[i]);`\n   - `dfs(i, remain - cands[i]);` ← **关键**：传 `i` 表示当前数可以无限复用，但不回头选 `i` 之前的数，从而彻底避免排列重复！\n   - `path.pop_back();`\n\n### 3. 避坑\n- 无解时记得输出 `EMPTY`（可用计数器 `ansCnt` 记录是否输出过答案）。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint n, ansCnt = 0;\nvector<int> cands, path;\n\nvoid dfs(int start, int remain) {\n    if (remain == 0) {\n        ++ansCnt;\n        for (int i = 0; i < (int)path.size(); ++i) {\n            if (i) cout << ' ';\n            cout << path[i];\n        }\n        cout << '\\n';\n        return;\n    }\n    for (int i = start; i < n; ++i) {\n        if (cands[i] > remain) break;\n        path.push_back(cands[i]);\n        dfs(i, remain - cands[i]);\n        path.pop_back();\n    }\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int target;\n    if (!(cin >> n >> target)) return 0;\n    cands.resize(n);\n    for (int i = 0; i < n; ++i) cin >> cands[i];\n    sort(cands.begin(), cands.end());\n    dfs(0, target);\n    if (ansCnt == 0) cout << \"EMPTY\\n\";\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-22",
+    "lc_num": 22,
+    "order_idx": 59,
+    "title": "括号生成",
+    "category": "回溯",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "回溯",
+      "字符串",
+      "卡特兰数"
+    ],
+    "statement": "数字 `n` 代表生成括号的对数，请你设计一个程序，生成所有可能的并且**有效**的括号组合。\n\n你可以按任意顺序输出所有有效组合。",
+    "input_format": "输入一个整数 `n`，表示括号对数。",
+    "output_format": "每行输出一个长度为 `2n` 的有效括号字符串（行顺序任意）。",
+    "constraints_text": "1 <= n <= 8。",
+    "judge_mode": "unordered_lines",
+    "sample_cases": [
+      {
+        "input": "3\n",
+        "output": "((()))\n(()())\n(())()\n()(())\n()()()",
+        "explanation": "n = 3 时共有卡特兰数 C_3 = 5 种有效括号组合。"
+      },
+      {
+        "input": "1\n",
+        "output": "()",
+        "explanation": "n = 1 时只有 () 一种组合。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "3\n",
+        "output": "((()))\n(()())\n(())()\n()(())\n()()()"
+      },
+      {
+        "input": "1\n",
+        "output": "()"
+      },
+      {
+        "input": "2\n",
+        "output": "(())\n()()"
+      },
+      {
+        "input": "4\n",
+        "output": "(((())))\n((()()))\n((())())\n((()))()\n(()(()))\n(()()())\n(()())()\n(())(())\n(())()()\n()((()))\n()(()())\n()(())()\n()()(())\n()()()()"
+      },
+      {
+        "input": "5\n",
+        "output": "((((()))))\n(((()())))\n(((())()))\n(((()))())\n(((())))()\n((()(())))\n((()()()))\n((()())())\n((()()))()\n((())(()))\n((())()())\n((())())()\n((()))(())\n((()))()()\n(()((())))\n(()(()()))\n(()(())())\n(()(()))()\n(()()(()))\n(()()()())\n(()()())()\n(()())(())\n(()())()()\n(())((()))\n(())(()())\n(())(())()\n(())()(())\n(())()()()\n()(((())))\n()((()()))\n()((())())\n()((()))()\n()(()(()))\n()(()()())\n()(()())()\n()(())(())\n()(())()()\n()()((()))\n()()(()())\n()()(())()\n()()()(())\n()()()()()"
+      }
+    ],
+    "hint_text": "任意时刻维护已放的左括号数 `left` 和右括号数 `right`：只要 `left < n` 就能放 `'('`，只要 `right < left` 就能放 `')'`。",
+    "solution_intuition": "### 1. 回溯两句黄金口诀\n> **网格走步在 `dfs` 开头判越界；数组/字符串选择在 `dfs` 开头判终点，在 `for` 里先判合法再 `push_back`！**\n\n### 2. 两条充要合法条件（零无效分支！）\n本题每一步只有两个选择（放 `'('` 或放 `')'`，相当于 2 个分支的选择循环）：\n- **`dfs(left, right)` 开头判终点**：当 `left == n && right == n`（即长度达到 `2n`），直接输出 `path` 并 `return`。\n- **放之前先判合法再 `push_back`**：\n  1. 左括号没用完（`left < n`）→ 才允许 `push_back('(')`，递归 `dfs(left + 1, right)`，再 `pop_back()`；\n  2. 已有未配对的左括号（`right < left`）→ 才允许 `push_back(')')`，递归 `dfs(left, right + 1)`，再 `pop_back()`。\n\n只要守住这两条不等式，生成的每一个叶子都 100% 合法，完全不需要事后再用栈验证。\n\n### 3. 复杂度\n解的数量是第 `n` 个卡特兰数 `C_n ≈ 4^n / (n^(3/2) √π)`，时间复杂度 `O(n × C_n)`，栈空间 `O(n)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint n;\nstring path;\n\nvoid dfs(int left, int right) {\n    if (left == n && right == n) {\n        cout << path << '\\n';\n        return;\n    }\n    if (left < n) {\n        path.push_back('(');\n        dfs(left + 1, right);\n        path.pop_back();\n    }\n    if (right < left) {\n        path.push_back(')');\n        dfs(left, right + 1);\n        path.pop_back();\n    }\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    if (!(cin >> n)) return 0;\n    dfs(0, 0);\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-79",
+    "lc_num": 79,
+    "order_idx": 60,
+    "title": "单词搜索",
+    "category": "回溯",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "回溯",
+      "网格DFS",
+      "矩阵"
+    ],
+    "statement": "给定一个 `m × n` 二维字符网格 `board` 和一个字符串单词 `word`。如果 `word` 存在于网格中，输出 `true`；否则，输出 `false`。\n\n单词必须按照字母顺序，通过相邻的单元格内的字母构成，其中“相邻”单元格是那些水平相邻或垂直相邻的单元格。**同一个单元格内的字母不允许被重复使用**。",
+    "input_format": "第一行两个整数 `m` 和 `n`。\n接下来 `m` 行，每行一个长度为 `n` 的英文字母字符串。\n最后一行一个字符串 `word`。",
+    "output_format": "若网格中存在该单词，输出 `true`，否则输出 `false`。",
+    "constraints_text": "1 <= m, n <= 6；1 <= word.length <= 15；board 和 word 仅由大小写英文字母组成。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "3 4\nABCE\nSFCS\nADEE\nABCCED\n",
+        "output": "true",
+        "explanation": "路径 (0,0)A -> (0,1)B -> (0,2)C -> (1,2)C -> (2,2)E -> (2,1)D 合法。"
+      },
+      {
+        "input": "3 4\nABCE\nSFCS\nADEE\nABCB\n",
+        "output": "false",
+        "explanation": "走到 C 后不能回头重复使用已经走过的 (0,1)B。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "3 4\nABCE\nSFCS\nADEE\nABCCED\n",
+        "output": "true"
+      },
+      {
+        "input": "3 4\nABCE\nSFCS\nADEE\nABCB\n",
+        "output": "false"
+      },
+      {
+        "input": "3 4\nABCE\nSFCS\nADEE\nSEE\n",
+        "output": "true"
+      },
+      {
+        "input": "1 1\na\na\n",
+        "output": "true"
+      },
+      {
+        "input": "1 1\na\naa\n",
+        "output": "false"
+      },
+      {
+        "input": "3 4\nABCE\nSFES\nADEE\nABCESEEEFS\n",
+        "output": "true"
+      }
+    ],
+    "hint_text": "枚举每个起点格子开始网格 DFS；走过当前格时临时改写为 `'#'` 占位，四方向探索完无论成败都要恢复原字母。",
+    "solution_intuition": "### 1. 回溯两句黄金口诀\n> **网格走步在 `dfs` 开头判越界；数组/字符串选择在 `dfs` 开头判终点，在 `for` 里先判合法再 `push_back`！**\n\n本题就是**网格走步型回溯**的教科书范本：\n1. **`dfs(r, c, k)` 开头先判越界与失配**：`if (r < 0 || r >= m || c < 0 || c >= n || board[r][c] != word[k]) return false;`（把越界、已访问 `'#'`、字符不对一次性拦截！）。\n2. **再判终点**：能过第 1 关说明当前格恰好匹配 `word[k]`；如果 `k == word.size() - 1`，整个单词拼完了，立刻 `return true`！\n3. **原地占位 + 恢复现场**：先暂存 `char tmp = board[r][c]; board[r][c] = '#';`，向四个方向尝试 `dfs(r + dr[d], c + dc[d], k + 1)`；四方向试完后**必须 `board[r][c] = tmp;` 恢复原字符**，再返回结果！\n\n### 2. 高频避坑\n- **千万不能像 LC-200 岛屿数量那样把格子永久涂掉不恢复**！某条岔路失败后，别的路径可能还会经过这个格子（例如 `ABCESEEEFS` 测试点）。\n- 复杂度：时间 `O(m × n × 3^L)`（每步最多 3 个新方向），空间 `O(L)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint m, n;\nvector<string> board;\nstring word;\nconst int dr[4] = {-1, 1, 0, 0};\nconst int dc[4] = {0, 0, -1, 1};\n\nbool dfs(int r, int c, int k) {\n    if (r < 0 || r >= m || c < 0 || c >= n || board[r][c] != word[k]) {\n        return false;\n    }\n    if (k == (int)word.size() - 1) return true;\n\n    char tmp = board[r][c];\n    board[r][c] = '#';\n    bool ok = false;\n    for (int d = 0; d < 4; ++d) {\n        if (dfs(r + dr[d], c + dc[d], k + 1)) {\n            ok = true;\n            break;\n        }\n    }\n    board[r][c] = tmp;\n    return ok;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    if (!(cin >> m >> n)) return 0;\n    board.resize(m);\n    for (int i = 0; i < m; ++i) cin >> board[i];\n    cin >> word;\n\n    bool found = false;\n    for (int i = 0; i < m && !found; ++i) {\n        for (int j = 0; j < n && !found; ++j) {\n            if (dfs(i, j, 0)) found = true;\n        }\n    }\n    cout << (found ? \"true\" : \"false\") << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-131",
+    "lc_num": 131,
+    "order_idx": 61,
+    "title": "分割回文串",
+    "category": "回溯",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "回溯",
+      "字符串",
+      "回文"
+    ],
+    "statement": "给你一个字符串 `s`，请你将 `s` 分割成一些子串，使每个子串都是**回文串**。返回 `s` 所有可能的分割方案。\n\n回文串是正着读和反着读都一样的字符串。",
+    "input_format": "一行一个仅包含小写英文字母的字符串 `s`。",
+    "output_format": "每行输出一种合法分割方案，分割出的各回文子串按原顺序用单个空格分隔（方案之间的行顺序任意）。",
+    "constraints_text": "1 <= s.length <= 16；s 仅由小写英文字母组成。",
+    "judge_mode": "unordered_int_sequences",
+    "sample_cases": [
+      {
+        "input": "aab\n",
+        "output": "a a b\naa b",
+        "explanation": "可以分割为 \"a\", \"a\", \"b\" 或 \"aa\", \"b\"。"
+      },
+      {
+        "input": "a\n",
+        "output": "a",
+        "explanation": "单字符本身就是回文串，只有一种方案。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "aab\n",
+        "output": "a a b\naa b"
+      },
+      {
+        "input": "a\n",
+        "output": "a"
+      },
+      {
+        "input": "efe\n",
+        "output": "e f e\nefe"
+      },
+      {
+        "input": "aaaa\n",
+        "output": "a a a a\na a aa\na aa a\na aaa\naa a a\naa aa\naaa a\naaaa"
+      },
+      {
+        "input": "abbab\n",
+        "output": "a b b a b\na b bab\na bb a b\nabba b"
+      }
+    ],
+    "hint_text": "从 `start` 开始枚举这一刀切在哪里（终点 `end`）：只有当 `s[start..end]` 是回文串时才切下并递归 `dfs(end + 1)`。",
+    "solution_intuition": "### 1. 回溯两句黄金口诀\n> **网格走步在 `dfs` 开头判越界；数组/字符串选择在 `dfs` 开头判终点，在 `for` 里先判合法再 `push_back`！**\n\n### 2. 把“切字符串”看成“选右端点 `end`”\n- **`dfs(start)` 开头判终点**：当 `start == n`，整个字符串恰好切完，把 `path` 里攒下的回文子串用空格拼成一行输出并 `return`。\n- **`for (int end = start; end < n; ++end)` 先判合法再 `push_back`**：\n  - 先检查子串 `s[start..end]` 是否是回文（`if (!isPal(start, end)) continue;`），不是回文直接跳过，绝不推进 `path`！\n  - 合法后 `path.push_back(s.substr(start, end - start + 1))` → 递归 `dfs(end + 1)` → `path.pop_back()`。\n\n### 3. 复杂度\n长度为 `n` 的串最多有 `2^(n-1)` 种切法，每次复制与判定耗时 `O(n)`，总时间复杂度 `O(n × 2^n)`（也可以提前用 DP 预处理 `pal[l][r]` 表把回文判定降到 `O(1)`）。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nstring s;\nint n;\nvector<string> path;\n\nbool isPal(int l, int r) {\n    while (l < r) {\n        if (s[l] != s[r]) return false;\n        ++l;\n        --r;\n    }\n    return true;\n}\n\nvoid dfs(int start) {\n    if (start == n) {\n        for (int i = 0; i < (int)path.size(); ++i) {\n            if (i) cout << ' ';\n            cout << path[i];\n        }\n        cout << '\\n';\n        return;\n    }\n    for (int end = start; end < n; ++end) {\n        if (!isPal(start, end)) continue;\n        path.push_back(s.substr(start, end - start + 1));\n        dfs(end + 1);\n        path.pop_back();\n    }\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    if (!(cin >> s)) return 0;\n    n = (int)s.size();\n    dfs(0);\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-51",
+    "lc_num": 51,
+    "order_idx": 62,
+    "title": "N 皇后",
+    "category": "回溯",
+    "difficulty": "困难",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "回溯",
+      "N皇后",
+      "棋盘剪枝"
+    ],
+    "statement": "按照国际象棋的规则，皇后可以攻击与之处在同一行、同一列或同一斜线上的棋子。\n\n**N 皇后问题**研究的是如何将 `n` 个皇后放置在 `n × n` 的棋盘上，并且使皇后彼此之间不能相互攻击。\n\n给你一个整数 `n`，返回所有不同的 N 皇后问题的解决方案。每一种解法包含一个 `n × n` 棋盘放置方案，其中 `'Q'` 表示皇后，`.` 表示空位。",
+    "input_format": "输入一个整数 `n`。",
+    "output_format": "每一种解决方案占**单独一行**，将该方案的 `n` 行棋盘字符串按从第 `0` 行到第 `n-1` 行的顺序用单个空格拼接输出（例如 `n = 4` 时输出 `.Q.. ...Q Q... ..Q.`）。\n方案之间的行顺序任意；若无解（如 `n = 2` 或 `n = 3`），输出一行 `EMPTY`。",
+    "constraints_text": "1 <= n <= 9。",
+    "judge_mode": "unordered_int_sequences",
+    "sample_cases": [
+      {
+        "input": "4\n",
+        "output": ".Q.. ...Q Q... ..Q.\n..Q. Q... ...Q .Q..",
+        "explanation": "4 皇后共有 2 种合法摆放方案，每种方案的 4 行棋盘在同一行用空格分隔输出。"
+      },
+      {
+        "input": "1\n",
+        "output": "Q",
+        "explanation": "1 × 1 棋盘只有 1 种摆放方案 Q。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "4\n",
+        "output": ".Q.. ...Q Q... ..Q.\n..Q. Q... ...Q .Q.."
+      },
+      {
+        "input": "1\n",
+        "output": "Q"
+      },
+      {
+        "input": "2\n",
+        "output": "EMPTY"
+      },
+      {
+        "input": "3\n",
+        "output": "EMPTY"
+      },
+      {
+        "input": "5\n",
+        "output": "Q.... ..Q.. ....Q .Q... ...Q.\nQ.... ...Q. .Q... ....Q ..Q..\n.Q... ...Q. Q.... ..Q.. ....Q\n.Q... ....Q ..Q.. Q.... ...Q.\n..Q.. Q.... ...Q. .Q... ....Q\n..Q.. ....Q .Q... ...Q. Q....\n...Q. Q.... ..Q.. ....Q .Q...\n...Q. .Q... ....Q ..Q.. Q....\n....Q .Q... ...Q. Q.... ..Q..\n....Q ..Q.. Q.... ...Q. .Q..."
+      }
+    ],
+    "hint_text": "按行逐层递归 `dfs(row)`，每行只放一个皇后，从而天然避免同行冲突；用三个布尔数组 `O(1)` 检查同列、主对角线（`row - col + n`）和副对角线（`row + col`）。",
+    "solution_intuition": "### 1. 回溯两句黄金口诀\n> **网格走步在 `dfs` 开头判越界；数组/字符串选择在 `dfs` 开头判终点，在 `for` 里先判合法再 `push_back`！**\n\n虽然背景是棋盘，但我们是**按行做列选择**（本质就是数组选择型回溯！）：\n- **`dfs(row)` 开头判终点**：当 `row == n`，说明 `n` 行全部合法落子，把棋盘 `n` 行用空格拼成一行输出，`ansCnt++`，然后 `return`。\n- **`for (int col = 0; col < n; ++col)` 先判合法再落子**：\n  - 用 3 个数组 `O(1)` 判冲突：\n    - 同列：`colUsed[col]`\n    - 主对角线（左上→右下，`row - col` 为常数，加偏移 `n` 防负数）：`diag1[row - col + n]`\n    - 副对角线（右上→左下，`row + col` 为常数）：`diag2[row + col]`\n  - 只要三者任一为真就 `continue`；全合法才落子 `'Q'`、打标、递归 `dfs(row + 1)`、对称撤子恢复现场！\n\n### 2. 避坑\n- `n = 2` 和 `n = 3` 无解，记得根据 `ansCnt == 0` 输出 `EMPTY`。\n- `diag1` 和 `diag2` 数组长度至少开 `2 * n + 1`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint n, ansCnt = 0;\nvector<string> board;\nvector<int> colUsed, diag1, diag2;\n\nvoid dfs(int row) {\n    if (row == n) {\n        ++ansCnt;\n        for (int i = 0; i < n; ++i) {\n            if (i) cout << ' ';\n            cout << board[i];\n        }\n        cout << '\\n';\n        return;\n    }\n    for (int col = 0; col < n; ++col) {\n        if (colUsed[col] || diag1[row - col + n] || diag2[row + col]) continue;\n        colUsed[col] = diag1[row - col + n] = diag2[row + col] = 1;\n        board[row][col] = 'Q';\n        dfs(row + 1);\n        board[row][col] = '.';\n        colUsed[col] = diag1[row - col + n] = diag2[row + col] = 0;\n    }\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    if (!(cin >> n)) return 0;\n    board.assign(n, string(n, '.'));\n    colUsed.assign(n, 0);\n    diag1.assign(2 * n + 1, 0);\n    diag2.assign(2 * n + 1, 0);\n    dfs(0);\n    if (ansCnt == 0) cout << \"EMPTY\\n\";\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-35",
+    "lc_num": 35,
+    "order_idx": 63,
+    "title": "搜索插入位置",
+    "category": "二分查找",
+    "difficulty": "简单",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二分查找",
+      "闭区间模板",
+      "lower_bound"
+    ],
+    "statement": "给定一个**排序数组**和一个目标值 `target`，在数组中找到目标值，并返回其索引。如果目标值不存在于数组中，返回它将会被按顺序插入的位置。\n\n请你设计并实现时间复杂度为 `O(log n)` 的算法。",
+    "input_format": "第一行两个整数 `n` 和 `target`。\n第二行 `n` 个严格递增的整数。",
+    "output_format": "输出一个整数，表示目标值的下标或应插入的下标（范围 `0` 到 `n`）。",
+    "constraints_text": "1 <= n <= 10^4；-10^4 <= nums[i], target <= 10^4；nums 为无重复元素的升序数组。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "4 5\n1 3 5 6\n",
+        "output": "2",
+        "explanation": "5 位于数组下标 2。"
+      },
+      {
+        "input": "4 2\n1 3 5 6\n",
+        "output": "1",
+        "explanation": "2 不在数组中，应插入在 1 和 3 之间，即下标 1。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "4 5\n1 3 5 6\n",
+        "output": "2"
+      },
+      {
+        "input": "4 2\n1 3 5 6\n",
+        "output": "1"
+      },
+      {
+        "input": "4 7\n1 3 5 6\n",
+        "output": "4"
+      },
+      {
+        "input": "4 0\n1 3 5 6\n",
+        "output": "0"
+      },
+      {
+        "input": "1 -5\n-3\n",
+        "output": "0"
+      },
+      {
+        "input": "1 10\n10\n",
+        "output": "0"
+      }
+    ],
+    "hint_text": "本质是找第一个 `>= target` 的位置（`lower_bound`）：套统一闭区间 `while (l <= r)` 模板，循环结束后直接返回 `l`。",
+    "solution_intuition": "### 1. 全套二分统一模板：闭区间 `while (l <= r)` + `mid+1`/`mid-1`\n本题本质是求**第一个满足 `nums[i] >= target` 的下标**（若全 `< target` 则返回 `n`）。\n\n用闭区间 `[l, r]` 维护“尚未确定的候选区”，始终保持两条循环不变量：\n- `l` 左边（`[0, l - 1]`）全部 **严格 `< target`**（红色区）；\n- `r` 右边（`[r + 1, n - 1]`）全部 **`>= target`**（蓝色区）。\n\n每轮算 `mid = l + (r - l) / 2`：\n- 若 `nums[mid] >= target`：`mid` 落入蓝色区，缩小右边界 `r = mid - 1`；\n- 否则：`mid` 落入红色区，缩小左边界 `l = mid + 1`。\n\n### 2. 为什么循环结束后一定返回 `l`？\n因为跳出 `while (l <= r)` 时必有 `l == r + 1`，红蓝交界处第一个蓝色元素就是 `r + 1`，也就是 **`l`**！而且如果整个数组都 `< target`，`l` 会自然停在 `n`，零特判。\n\n### 3. 复杂度\n时间复杂度 `O(log n)`，空间复杂度 `O(1)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n, target;\n    if (!(cin >> n >> target)) return 0;\n    vector<int> nums(n);\n    for (int i = 0; i < n; ++i) cin >> nums[i];\n\n    int l = 0, r = n - 1;\n    while (l <= r) {\n        int mid = l + (r - l) / 2;\n        if (nums[mid] >= target) {\n            r = mid - 1;\n        } else {\n            l = mid + 1;\n        }\n    }\n    cout << l << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-74",
+    "lc_num": 74,
+    "order_idx": 64,
+    "title": "搜索二维矩阵",
+    "category": "二分查找",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二分查找",
+      "矩阵",
+      "闭区间模板"
+    ],
+    "statement": "给你一个满足下述两条属性的 `m × n` 整数矩阵：\n1. 每行中的整数从左到右按非严格递增顺序排列。\n2. 每行的第一个整数大于前一行的最后一个整数。\n\n给你一个整数 `target`，如果 `target` 在矩阵中，输出 `true`；否则，输出 `false`。",
+    "input_format": "第一行三个整数 `m`、`n`、`target`。\n接下来 `m` 行，每行 `n` 个空格分隔的整数。",
+    "output_format": "若矩阵中存在 `target` 输出 `true`，否则输出 `false`。",
+    "constraints_text": "1 <= m, n <= 100；-10^4 <= matrix[i][j], target <= 10^4。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "3 4 3\n1 3 5 7\n10 11 16 20\n23 30 34 60\n",
+        "output": "true",
+        "explanation": "3 位于矩阵第 0 行第 1 列。"
+      },
+      {
+        "input": "3 4 13\n1 3 5 7\n10 11 16 20\n23 30 34 60\n",
+        "output": "false",
+        "explanation": "13 不在矩阵中。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "3 4 3\n1 3 5 7\n10 11 16 20\n23 30 34 60\n",
+        "output": "true"
+      },
+      {
+        "input": "3 4 13\n1 3 5 7\n10 11 16 20\n23 30 34 60\n",
+        "output": "false"
+      },
+      {
+        "input": "1 1 5\n5\n",
+        "output": "true"
+      },
+      {
+        "input": "1 1 2\n5\n",
+        "output": "false"
+      },
+      {
+        "input": "3 4 60\n1 3 5 7\n10 11 16 20\n23 30 34 60\n",
+        "output": "true"
+      },
+      {
+        "input": "3 4 1\n1 3 5 7\n10 11 16 20\n23 30 34 60\n",
+        "output": "true"
+      }
+    ],
+    "hint_text": "把 `m × n` 矩阵按行首尾拼接看成长度为 `m * n` 的一维有序数组，下标 `mid` 对应 `matrix[mid / n][mid % n]`，直接套标准闭区间二分。",
+    "solution_intuition": "### 1. 一维映射 + 统一闭区间 `while (l <= r)`\n因为“下一行首元素 > 上一行尾元素”，整个矩阵首尾相接就是一条**全局有序的一维数组**，总长度 `m * n`！\n不需要真的展平复制，只需要把一维下标 `mid` 映射回二维坐标：\n- 行号：`mid / n`（注意除的是**列数 `n`**，不是行数 `m`！）\n- 列号：`mid % n`\n\n### 2. 精确查找直接套闭区间模板\n初始化 `l = 0, r = m * n - 1`，在 `while (l <= r)` 内：\n- 等于 `target` → 立刻标记找到并 `break`；\n- 小于 `target` → `l = mid + 1`；\n- 大于 `target` → `r = mid - 1`。\n\n### 3. 复杂度\n时间复杂度 `O(log(m × n))`，额外空间复杂度 `O(1)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int m, n, target;\n    if (!(cin >> m >> n >> target)) return 0;\n    vector<vector<int>> mat(m, vector<int>(n));\n    for (int i = 0; i < m; ++i) {\n        for (int j = 0; j < n; ++j) {\n            cin >> mat[i][j];\n        }\n    }\n\n    int l = 0, r = m * n - 1;\n    bool found = false;\n    while (l <= r) {\n        int mid = l + (r - l) / 2;\n        int val = mat[mid / n][mid % n];\n        if (val == target) {\n            found = true;\n            break;\n        } else if (val < target) {\n            l = mid + 1;\n        } else {\n            r = mid - 1;\n        }\n    }\n    cout << (found ? \"true\" : \"false\") << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-34",
+    "lc_num": 34,
+    "order_idx": 65,
+    "title": "在排序数组中查找元素的第一个和最后一个位置",
+    "category": "二分查找",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二分查找",
+      "边界查找",
+      "闭区间模板"
+    ],
+    "statement": "给你一个按照非递减顺序排列的整数数组 `nums`，和一个目标值 `target`。请你找出给定目标值在数组中的**开始位置**和**结束位置**。\n\n如果数组中不存在目标值 `target`，输出 `-1 -1`。\n\n你必须设计并实现时间复杂度为 `O(log n)` 的算法。",
+    "input_format": "第一行两个整数 `n` 和 `target`。\n第二行 `n` 个非递减排列的整数（当 `n = 0` 时无第二行数字）。",
+    "output_format": "输出两个空格分隔的整数 `first last`；若 `target` 不存在，输出 `-1 -1`。",
+    "constraints_text": "0 <= n <= 10^5；-10^9 <= nums[i], target <= 10^9。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "6 8\n5 7 7 8 8 10\n",
+        "output": "3 4",
+        "explanation": "8 在数组中首次出现于下标 3，最后出现于下标 4。"
+      },
+      {
+        "input": "6 6\n5 7 7 8 8 10\n",
+        "output": "-1 -1",
+        "explanation": "数组中不存在 6。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "6 8\n5 7 7 8 8 10\n",
+        "output": "3 4"
+      },
+      {
+        "input": "6 6\n5 7 7 8 8 10\n",
+        "output": "-1 -1"
+      },
+      {
+        "input": "0 0\n",
+        "output": "-1 -1"
+      },
+      {
+        "input": "5 2\n2 2 2 2 2\n",
+        "output": "0 4"
+      },
+      {
+        "input": "4 1\n1 2 3 4\n",
+        "output": "0 0"
+      },
+      {
+        "input": "4 4\n1 2 3 4\n",
+        "output": "3 3"
+      },
+      {
+        "input": "2 2147483647\n1 2147483647\n",
+        "output": "1 1"
+      }
+    ],
+    "hint_text": "只写一个闭区间 `lowerBound(nums, x)`（找第一个 `>= x` 的位置）：起点就是 `lowerBound(target)`，终点就是 `lowerBound(target + 1) - 1`！",
+    "solution_intuition": "### 1. 一招通吃：只写一个 `lowerBound`（LC-35 原装模板）！\n不要背两套左右边界二分——容易把 `mid+1`/`mid-1` 写混！\n只要会写统一闭区间 `while (l <= r)` 的 `lowerBound(nums, x)`（返回第一个 `>= x` 的下标）：\n- **第一个 `target` 的位置**：`first = lowerBound(nums, target)`；\n- **检验是否存在**：若 `first == n || nums[first] != target`，说明根本没这个数，直接输出 `-1 -1`！\n- **最后一个 `target` 的位置**：就是**第一个 `>= target + 1` 的位置再减 1**，即 `last = lowerBound(nums, target + 1) - 1`！\n\n### 2. 细节避坑\n- `target + 1` 在 `target == INT_MAX` 时会 `int` 溢出，所以 `lowerBound` 的目标参数用 `long long x` 接收即可彻底免疫。\n- 空数组 `n = 0` 时 `first = 0 == n`，自动走 `-1 -1` 分支。\n\n### 3. 复杂度\n两次二分，时间复杂度 `O(log n)`，空间复杂度 `O(1)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint lowerBound(const vector<int>& nums, long long x) {\n    int l = 0, r = (int)nums.size() - 1;\n    while (l <= r) {\n        int mid = l + (r - l) / 2;\n        if (nums[mid] >= x) {\n            r = mid - 1;\n        } else {\n            l = mid + 1;\n        }\n    }\n    return l;\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    long long target;\n    if (!(cin >> n >> target)) return 0;\n    vector<int> nums(n);\n    for (int i = 0; i < n; ++i) cin >> nums[i];\n\n    int first = lowerBound(nums, target);\n    if (first == n || nums[first] != target) {\n        cout << \"-1 -1\\n\";\n    } else {\n        int last = lowerBound(nums, target + 1) - 1;\n        cout << first << ' ' << last << '\\n';\n    }\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-33",
+    "lc_num": 33,
+    "order_idx": 66,
+    "title": "搜索旋转排序数组",
+    "category": "二分查找",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二分查找",
+      "旋转数组",
+      "闭区间模板"
+    ],
+    "statement": "整数数组 `nums` 按升序排列，数组中的值**互不相同**。\n\n在传递给程序之前，`nums` 在预先未知的某个下标 `k`（`0 <= k < n`）上进行了旋转，使数组变为 `[nums[k], nums[k+1], ..., nums[n-1], nums[0], nums[1], ..., nums[k-1]]`（例如 `[0,1,2,4,5,6,7]` 旋转后可能变为 `[4,5,6,7,0,1,2]`）。\n\n给你旋转后的数组 `nums` 和一个整数 `target`，如果 `nums` 中存在这个目标值 `target`，则返回它的下标，否则返回 `-1`。要求时间复杂度 `O(log n)`。",
+    "input_format": "第一行两个整数 `n` 和 `target`。\n第二行 `n` 个互不相同的整数，表示旋转后的数组 `nums`。",
+    "output_format": "输出一个整数，表示 `target` 的下标；若不存在则输出 `-1`。",
+    "constraints_text": "1 <= n <= 5000；-10^4 <= nums[i], target <= 10^4；nums 中的每个值都独一无二。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "7 0\n4 5 6 7 0 1 2\n",
+        "output": "4",
+        "explanation": "0 位于旋转后数组的下标 4。"
+      },
+      {
+        "input": "7 3\n4 5 6 7 0 1 2\n",
+        "output": "-1",
+        "explanation": "3 不在数组中，返回 -1。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "7 0\n4 5 6 7 0 1 2\n",
+        "output": "4"
+      },
+      {
+        "input": "7 3\n4 5 6 7 0 1 2\n",
+        "output": "-1"
+      },
+      {
+        "input": "1 0\n1\n",
+        "output": "-1"
+      },
+      {
+        "input": "2 1\n3 1\n",
+        "output": "1"
+      },
+      {
+        "input": "3 5\n5 1 3\n",
+        "output": "0"
+      },
+      {
+        "input": "3 3\n5 1 3\n",
+        "output": "2"
+      },
+      {
+        "input": "5 4\n1 2 3 4 5\n",
+        "output": "3"
+      }
+    ],
+    "hint_text": "从 `mid` 劈开后，左右两半必定至少有一半是严格有序的！在闭区间 `while (l <= r)` 里先判断哪一半有序，再看 `target` 是否夹在那个有序区间内。",
+    "solution_intuition": "### 1. 统一闭区间 `while (l <= r)` + “先找有序半边”\n旋转排序数组从任意 `mid` 切一刀，**`[l, mid]` 和 `[mid, r]` 必有一边完全有序**！\n\n在 `while (l <= r)` 内按三步走：\n1. **先判命中**：`if (nums[mid] == target)` 直接得到答案 `mid`；若整个 `while` 跑完都没命中，外面无脑输出 `-1`！\n2. **判断哪半边有序**：\n   - 如果 `nums[l] <= nums[mid]`，说明**左半边 `[l, mid]` 有序**：\n     - 若 `nums[l] <= target && target < nums[mid]`，`target` 夹在左半边里 → `r = mid - 1`；\n     - 否则只能在右半边 → `l = mid + 1`。\n   - 否则**右半边 `[mid, r]` 有序**：\n     - 若 `nums[mid] < target && target <= nums[r]`，`target` 夹在右半边里 → `l = mid + 1`；\n     - 否则只能在左半边 → `r = mid - 1`。\n\n### 2. 两大必背易错点（`[3, 1]` 和 `[5, 1, 3]` 专治这些坑！）\n1. **必须是 `nums[l] <= nums[mid]`，绝不能漏等号 `=`！**\n   当区间只剩 2 个数如 `[3, 1]`、`target = 1` 时，`l = 0, r = 1, mid = 0`，此时 `nums[l] == nums[mid]`，左半边 `[3]` 长度为 1 是有序的；如果少了 `=` 会误判右半边有序而走错方向。\n2. **外侧端点一定要带等号（`nums[l] <= target` / `target <= nums[r]`）且中间用 `&&`**，否则 `[5, 1, 3]` 找 `5` 或 `3` 会直接漏判！\n\n### 3. 复杂度\n时间复杂度 `O(log n)`，空间复杂度 `O(1)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n, target;\n    if (!(cin >> n >> target)) return 0;\n    vector<int> nums(n);\n    for (int i = 0; i < n; ++i) cin >> nums[i];\n\n    int l = 0, r = n - 1, ans = -1;\n    while (l <= r) {\n        int mid = l + (r - l) / 2;\n        if (nums[mid] == target) {\n            ans = mid;\n            break;\n        }\n        if (nums[l] <= nums[mid]) {\n            if (nums[l] <= target && target < nums[mid]) {\n                r = mid - 1;\n            } else {\n                l = mid + 1;\n            }\n        } else {\n            if (nums[mid] < target && target <= nums[r]) {\n                l = mid + 1;\n            } else {\n                r = mid - 1;\n            }\n        }\n    }\n    cout << ans << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-153",
+    "lc_num": 153,
+    "order_idx": 67,
+    "title": "寻找旋转排序数组中的最小值",
+    "category": "二分查找",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "二分查找",
+      "旋转数组",
+      "闭区间模板"
+    ],
+    "statement": "已知一个长度为 `n` 的升序数组（元素**互不相同**），预先按照未知的次数进行了旋转（例如 `[0,1,2,4,5,6,7]` 可能变为 `[4,5,6,7,0,1,2]`，也可能旋转 `n` 次后保持原样）。\n\n请你找出并返回数组中的**最小元素**。必须设计一个时间复杂度为 `O(log n)` 的算法。",
+    "input_format": "第一行一个整数 `n`。\n第二行 `n` 个互不相同的整数，表示旋转后的数组 `nums`。",
+    "output_format": "输出一个整数，表示数组中的最小值。",
+    "constraints_text": "1 <= n <= 5000；-5000 <= nums[i] <= 5000；nums 中所有元素互不相同。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "5\n3 4 5 1 2\n",
+        "output": "1",
+        "explanation": "原数组 [1,2,3,4,5] 旋转 3 次得到，最小值为 1。"
+      },
+      {
+        "input": "7\n4 5 6 7 0 1 2\n",
+        "output": "0",
+        "explanation": "最小值为 0。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "5\n3 4 5 1 2\n",
+        "output": "1"
+      },
+      {
+        "input": "7\n4 5 6 7 0 1 2\n",
+        "output": "0"
+      },
+      {
+        "input": "4\n11 13 15 17\n",
+        "output": "11"
+      },
+      {
+        "input": "1\n42\n",
+        "output": "42"
+      },
+      {
+        "input": "4\n2 3 4 1\n",
+        "output": "1"
+      },
+      {
+        "input": "2\n2 1\n",
+        "output": "1"
+      }
+    ],
+    "hint_text": "拿固定标杆 `last = nums.back()` 来划分红蓝两段：左段全部 `> last`，右段（以最小值为起点）全部 `<= last`！问题瞬间退化成 LC-35 闭区间二分！",
+    "solution_intuition": "### 1. 神级降维：盯死固定标杆 `nums.back()`，完美套闭区间 `while (l <= r)`！\n旋转数组无论旋转几次（甚至完全没旋转），只要拿**最后一个元素 `last = nums.back()`** 当固定标杆，整个数组就天然分裂成单调的红蓝两段：\n- **左段（红色）**：所有元素严格 **`> last`**（旋转到前面的大数段）；\n- **右段（蓝色）**：所有元素 **`<= last`**（包含最小值本身及它右边所有数）。\n\n于是“找最小值”完全等价于 **找第一个 `<= last` 的位置**——跟 LC-35 是同一套闭区间模板！\n- 若 `nums[mid] <= last`：`mid` 已在蓝色段，最小值在 `mid` 或其左边 → `r = mid - 1`；\n- 否则：`mid` 在红色段，最小值必在 `mid` 右边 → `l = mid + 1`。\n- 循环结束时 `l` 正好停在第一个蓝色元素，答案就是 `nums[l]`！\n\n### 2. 为什么比跟 `nums[r]` 比更稳？\n因为 `last = nums.back()` **全程固定不变**，不需要为“未旋转数组”或 `r = mid` 单独破戒改写开闭区间，全程统一 `while (l <= r)` + `mid+1`/`mid-1`，哪怕 `n = 1` 或完全升序都 100% 正确。\n\n### 3. 复杂度\n时间复杂度 `O(log n)`，空间复杂度 `O(1)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<int> nums(n);\n    for (int i = 0; i < n; ++i) cin >> nums[i];\n\n    int last = nums.back();\n    int l = 0, r = n - 1;\n    while (l <= r) {\n        int mid = l + (r - l) / 2;\n        if (nums[mid] <= last) {\n            r = mid - 1;\n        } else {\n            l = mid + 1;\n        }\n    }\n    cout << nums[l] << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-4",
+    "lc_num": 4,
+    "order_idx": 68,
+    "title": "寻找两个正序数组的中位数",
+    "category": "二分查找",
+    "difficulty": "困难",
+    "source": "hot100",
+    "is_must_memorize": true,
+    "tags": [
+      "二分查找",
+      "切蛋糕法",
+      "必背Hard"
+    ],
+    "statement": "给定两个大小分别为 `m` 和 `n` 的正序（从小到大）数组 `nums1` 和 `nums2`。请你找出并返回这两个正序数组的**中位数**。\n\n算法的时间复杂度应该为 `O(log(m + n))`。",
+    "input_format": "第一行两个整数 `m` 和 `n`（`m + n >= 1`）。\n接下来依次读入 `m` 个有序整数（构成 `nums1`，若 `m = 0` 则该行可为空）和 `n` 个有序整数（构成 `nums2`，若 `n = 0` 则该行可为空）。",
+    "output_format": "输出一个浮点数表示中位数，保留 **5 位小数**（判题允许 `1e-5` 误差）。",
+    "constraints_text": "0 <= m, n <= 1000；1 <= m + n <= 2000；-10^6 <= nums1[i], nums2[i] <= 10^6。",
+    "judge_mode": "float_1e5",
+    "sample_cases": [
+      {
+        "input": "2 1\n1 3\n2\n",
+        "output": "2.00000",
+        "explanation": "合并后为 [1, 2, 3]，中位数为 2.00000。"
+      },
+      {
+        "input": "2 2\n1 2\n3 4\n",
+        "output": "2.50000",
+        "explanation": "合并后为 [1, 2, 3, 4]，中位数为 (2 + 3) / 2 = 2.50000。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "2 1\n1 3\n2\n",
+        "output": "2.00000"
+      },
+      {
+        "input": "2 2\n1 2\n3 4\n",
+        "output": "2.50000"
+      },
+      {
+        "input": "0 3\n\n1 2 3\n",
+        "output": "2.00000"
+      },
+      {
+        "input": "2 0\n1 2\n\n",
+        "output": "1.50000"
+      },
+      {
+        "input": "5 2\n1 3 5 7 9\n2 4\n",
+        "output": "4.00000"
+      },
+      {
+        "input": "3 3\n-10 -5 -5\n-5 0 10\n",
+        "output": "-5.00000"
+      },
+      {
+        "input": "1 1\n1000000\n1000000\n",
+        "output": "1000000.00000"
+      }
+    ],
+    "hint_text": "保证 `A` 是较短数组（`m <= n`），在 `A` 上用闭区间 `while (l <= r)` 二分切分点 `i ∈ [0, m]`，`B` 的切分点自动确定为 `j = (m + n + 1) / 2 - i`，直到满足交叉有序 `aL <= bR && bL <= aR`。",
+    "solution_intuition": "### 1. 必背核心直觉：「切蛋糕法」二分切点 `i`\n先确保 `A` 是较短数组（`m <= n`），若 `m > n` 直接 `swap(A, B)`——这样二分 `i ∈ [0, m]` 时，`j = (m + n + 1) / 2 - i` 永远保证 `0 <= j <= n` 绝不越界！\n\n找中位数等价于在 `A`、`B` 各切一刀，让左半边一共恰好凑够 `half = (m + n + 1) / 2` 个数：\n```text\nA:  A[0] ... A[i-1]  |  A[i] ... A[m-1]   (A 左边拿 i 个)\nB:  B[0] ... B[j-1]  |  B[j] ... B[n-1]   (B 左边拿 j = half - i 个)\n```\n取出刀口两侧的 4 个相邻值（越界处用 `INT_MIN` / `INT_MAX` 哨兵兜底）：\n`aL = (i == 0 ? INT_MIN : A[i-1])`，`aR = (i == m ? INT_MAX : A[i])`\n`bL = (j == 0 ? INT_MIN : B[j-1])`，`bR = (j == n ? INT_MAX : B[j])`\n\n### 2. 统一闭区间 `while (l <= r)` 调刀口\n这一刀切对的充要条件是**左半边全 ≤ 右半边**，即 `aL <= bR && bL <= aR`：\n- **命中**：\n  - 总长奇数：中位数在左半边最大值 `max(aL, bL)`；\n  - 总长偶数：`(max(aL, bL) + min(aR, bR)) / 2.0`。\n- **若 `aL > bR`**：`A` 左边拿太多导致刀口偏右，往左收 `r = i - 1`；\n- **否则（`bL > aR`）**：`A` 左边拿太少导致刀口偏左，往右扩 `l = i + 1`。\n\n### 3. 复杂度\n只在短数组上二分，时间复杂度 `O(log(min(m, n)))`，空间复杂度 `O(1)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int m, n;\n    if (!(cin >> m >> n)) return 0;\n    vector<int> A(m), B(n);\n    for (int i = 0; i < m; ++i) cin >> A[i];\n    for (int j = 0; j < n; ++j) cin >> B[j];\n\n    if (m > n) {\n        swap(A, B);\n        swap(m, n);\n    }\n\n    int half = (m + n + 1) / 2;\n    int l = 0, r = m;\n    double ans = 0.0;\n    while (l <= r) {\n        int i = l + (r - l) / 2;\n        int j = half - i;\n        int aL = (i == 0) ? INT_MIN : A[i - 1];\n        int aR = (i == m) ? INT_MAX : A[i];\n        int bL = (j == 0) ? INT_MIN : B[j - 1];\n        int bR = (j == n) ? INT_MAX : B[j];\n\n        if (aL <= bR && bL <= aR) {\n            if ((m + n) % 2 == 1) {\n                ans = (double)max(aL, bL);\n            } else {\n                ans = ((double)max(aL, bL) + (double)min(aR, bR)) / 2.0;\n            }\n            break;\n        } else if (aL > bR) {\n            r = i - 1;\n        } else {\n            l = i + 1;\n        }\n    }\n\n    cout << fixed << setprecision(5) << ans << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-20",
+    "lc_num": 20,
+    "order_idx": 69,
+    "title": "有效的括号",
+    "category": "栈",
+    "difficulty": "简单",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "栈",
+      "字符串",
+      "括号匹配"
+    ],
+    "statement": "给定一个只包括 `'('`、`')'`、`'{'`、`'}'`、`'['`、`']'` 的字符串 `s`，判断字符串是否有效。\n\n有效字符串需满足：\n1. 左括号必须用相同类型的右括号闭合。\n2. 左括号必须以正确的顺序闭合。\n3. 每个右括号都有一个对应的相同类型的左括号。",
+    "input_format": "输入一行一个仅由括号字符组成的非空字符串 `s`。",
+    "output_format": "若有效输出 `true`，否则输出 `false`。",
+    "constraints_text": "1 <= s.length <= 10^4；s 仅由 '()[]{}' 组成。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "()[]{}\n",
+        "output": "true",
+        "explanation": "三对括号均正确配对闭合。"
+      },
+      {
+        "input": "(]\n",
+        "output": "false",
+        "explanation": "左圆括号不能由右方括号闭合。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "()[]{}\n",
+        "output": "true"
+      },
+      {
+        "input": "(]\n",
+        "output": "false"
+      },
+      {
+        "input": "{[()]}\n",
+        "output": "true"
+      },
+      {
+        "input": "]\n",
+        "output": "false"
+      },
+      {
+        "input": "(((\n",
+        "output": "false"
+      },
+      {
+        "input": "([)]\n",
+        "output": "false"
+      },
+      {
+        "input": "(\n",
+        "output": "false"
+      }
+    ],
+    "hint_text": "左括号入栈，遇到右括号时检查栈非空且栈顶匹配并立刻弹出；最后还要检查栈是否为空。",
+    "solution_intuition": "### 1. 为什么天然契合栈（LIFO）？\n括号嵌套遵循“**后开先闭**”：最近打开的左括号必须最先被对应的右括号闭合。\n\n### 2. 三步判断 + 两个经典坑\n1. 遇到左括号 `'('` / `'['` / `'{'`：直接入栈；\n2. 遇到右括号：如果栈为空，或栈顶与当前右括号不匹配，立刻判 `false`；匹配成功必须**立刻执行 `st.pop()`**（千万别手滑写成 `continue` 把 `pop()` 跳过去了！）；\n3. 遍历完整个字符串后，必须检查 **`st.empty()`**——如果栈里还剩没闭合的左括号（如 `\"(((\"`），依然是 `false`！\n\n### 3. 复杂度\n每个字符入栈出栈各最多一次，时间与空间复杂度均为 `O(n)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    string s;\n    if (!(cin >> s)) return 0;\n\n    stack<char> st;\n    bool ok = true;\n    for (char c : s) {\n        if (c == '(' || c == '[' || c == '{') {\n            st.push(c);\n        } else {\n            if (st.empty()) {\n                ok = false;\n                break;\n            }\n            char top = st.top();\n            if ((top == '(' && c == ')') ||\n                (top == '[' && c == ']') ||\n                (top == '{' && c == '}')) {\n                st.pop();\n            } else {\n                ok = false;\n                break;\n            }\n        }\n    }\n    if (!st.empty()) ok = false;\n    cout << (ok ? \"true\" : \"false\") << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-155",
+    "lc_num": 155,
+    "order_idx": 70,
+    "title": "最小栈",
+    "category": "栈",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "栈",
+      "辅助栈",
+      "数据结构设计"
+    ],
+    "statement": "设计一个支持 `push`、`pop`、`top` 操作，并能在**常数时间 `O(1)`** 内检索到最小元素的栈。\n\n支持以下 4 种操作：\n- `push x`：将元素 `x` 推入栈中。\n- `pop`：删除栈顶的元素。\n- `top`：获取并输出栈顶元素。\n- `getMin`：获取并输出栈中的最小元素。",
+    "input_format": "第一行一个整数 `q`，表示操作总数。\n接下来 `q` 行，每行为 `push x`、`pop`、`top` 或 `getMin` 之一（保证 `pop`、`top`、`getMin` 均在非空栈上调用）。",
+    "output_format": "对于每一次 `top` 和 `getMin` 操作，按顺序各输出一行对应的整数。",
+    "constraints_text": "1 <= q <= 3 * 10^4；-2^31 <= x <= 2^31 - 1。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "7\npush -2\npush 0\npush -3\ngetMin\npop\ntop\ngetMin\n",
+        "output": "-3\n0\n-2",
+        "explanation": "依次压入 -2, 0, -3 后最小值为 -3；弹出 -3 后栈顶为 0，最小值为 -2。"
+      },
+      {
+        "input": "8\npush 2\npush 1\npush 1\ngetMin\npop\ngetMin\npop\ngetMin\n",
+        "output": "1\n1\n2",
+        "explanation": "重复最小值 1 弹出一个后，栈中仍有另一个 1，再弹出才恢复为 2。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "7\npush -2\npush 0\npush -3\ngetMin\npop\ntop\ngetMin\n",
+        "output": "-3\n0\n-2"
+      },
+      {
+        "input": "8\npush 2\npush 1\npush 1\ngetMin\npop\ngetMin\npop\ngetMin\n",
+        "output": "1\n1\n2"
+      },
+      {
+        "input": "7\npush 2147483647\npush -2147483648\ngetMin\ntop\npop\ngetMin\ntop\n",
+        "output": "-2147483648\n-2147483648\n2147483647\n2147483647"
+      },
+      {
+        "input": "8\npush 5\npush 3\npop\npop\npush 10\ngetMin\npush 7\ngetMin\n",
+        "output": "10\n7"
+      },
+      {
+        "input": "6\npush 1\npush 2\npush 3\ngetMin\npop\ngetMin\n",
+        "output": "1\n1"
+      }
+    ],
+    "hint_text": "开一个同步辅助栈 `minSt`，每次 `push(x)` 时同步压入 `min(x, minSt.top())`，`pop()` 时两栈一起弹。",
+    "solution_intuition": "### 1. 同步辅助栈：让每个位置都记住“截至当前栈底到我的前缀最小值”\n因为栈只能从栈顶进出，当新元素 `x` 进栈时，它下面的所有元素在它出栈前都不会变！\n所以只需多维护一个与主栈 `st` 严格等高的辅助栈 `minSt`：\n- **`push(x)`**：`st.push(x)`；同时 `minSt.push(minSt.empty() ? x : min(x, minSt.top()))`。\n- **`pop()`**：`st.pop()` 且 `minSt.pop()`（同步弹出，天然正确处理重复最小值！）。\n- **`top()`**：返回 `st.top()`。\n- **`getMin()`**：返回 `minSt.top()`。\n\n### 2. 避坑\n- 相比“不同步压缩辅助栈”容易在重复最小值或差值法溢出（`INT_MIN` 减 `INT_MAX`）踩坑，**同步双栈法零边界 Bug、面试 1 分钟手写无压力**。\n\n### 3. 复杂度\n所有操作均为严格 `O(1)`，空间复杂度 `O(n)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nclass MinStack {\n    stack<int> st;\n    stack<int> minSt;\n\npublic:\n    void push(int x) {\n        st.push(x);\n        if (minSt.empty()) {\n            minSt.push(x);\n        } else {\n            minSt.push(min(x, minSt.top()));\n        }\n    }\n\n    void pop() {\n        st.pop();\n        minSt.pop();\n    }\n\n    int top() {\n        return st.top();\n    }\n\n    int getMin() {\n        return minSt.top();\n    }\n};\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int q;\n    if (!(cin >> q)) return 0;\n    MinStack ms;\n    for (int i = 0; i < q; ++i) {\n        string op;\n        cin >> op;\n        if (op == \"push\") {\n            int x;\n            cin >> x;\n            ms.push(x);\n        } else if (op == \"pop\") {\n            ms.pop();\n        } else if (op == \"top\") {\n            cout << ms.top() << '\\n';\n        } else if (op == \"getMin\") {\n            cout << ms.getMin() << '\\n';\n        }\n    }\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-394",
+    "lc_num": 394,
+    "order_idx": 71,
+    "title": "字符串解码",
+    "category": "栈",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "栈",
+      "字符串",
+      "嵌套结构"
+    ],
+    "statement": "给定一个经过编码的字符串，返回它解码后的字符串。\n\n编码规则为：`k[encoded_string]`，表示其中方括号内部的 `encoded_string` 正好重复 `k` 次（`k` 为正整数）。\n\n你可以认为输入字符串总是有效的，不含额外空格，且方括号总是符合格式要求。此外，原始数据不包含数字，所有数字只表示重复次数 `k`。",
+    "input_format": "输入一行一个合法的编码字符串 `s`。",
+    "output_format": "输出一行解码后的字符串。",
+    "constraints_text": "1 <= s.length <= 30；s 由小写英文字母、数字和方括号 '[]' 组成；1 <= k <= 300；解码后长度不超过 10^5。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "3[a]2[bc]\n",
+        "output": "aaabcbc",
+        "explanation": "3 个 a 拼接 2 个 bc。"
+      },
+      {
+        "input": "3[a2[c]]\n",
+        "output": "accaccacc",
+        "explanation": "先解码内层 2[c] = cc，拼出 acc 后再重复 3 次。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "3[a]2[bc]\n",
+        "output": "aaabcbc"
+      },
+      {
+        "input": "3[a2[c]]\n",
+        "output": "accaccacc"
+      },
+      {
+        "input": "2[abc]3[cd]ef\n",
+        "output": "abcabccdcdcdef"
+      },
+      {
+        "input": "10[a]\n",
+        "output": "aaaaaaaaaa"
+      },
+      {
+        "input": "abcdef\n",
+        "output": "abcdef"
+      },
+      {
+        "input": "2[a2[b3[c]]]\n",
+        "output": "abcccbcccabcccbccc"
+      }
+    ],
+    "hint_text": "用两个栈分别保存进入 `'['` 之前的“重复次数 `k`”和“外层已拼前缀 `cur`”，遇到 `']'` 时弹出还原并把当前串重复拼上去；注意 `k` 可能是多位数！",
+    "solution_intuition": "### 1. 遇到括号套娃：用栈做“现场存档与读档”\n遍历字符串，维护两个当前变量：累积倍数 `k` 和当前层正在拼的字符串 `cur`：\n1. **遇到数字**：`k = k * 10 + (c - '0')`（**坑点**：倍数可能是 `10`、`100` 等多位数，绝不能只取 1 位！）；\n2. **遇到 `'['`（进内层，存档）**：把外层还没拼完的 `cur` 压入 `strSt`，把内层倍数 `k` 压入 `cntSt`，然后把 `cur` 和 `k` 清零，专心解内层；\n3. **遇到 `']'`（出内层，读档合并）**：弹出 `repeat = cntSt.top()` 和外层前缀 `prev = strSt.top()`，把当前内层解出的 `cur` 重复 `repeat` 次拼在 `prev` 后面，令 `cur = prev`；\n4. **遇到字母**：直接 `cur.push_back(c)`。\n\n### 2. 和递归写法的对照\n本题也可以用共享下标 `dfs(s, i)` 递归解，逻辑与栈一一对应；如果用递归，注意解完 `'['` 分支后要**清零 `k = 0` 继续往后扫**，绝不能提前 `return` 丢掉并列的后缀（如 `3[a]2[bc]`）。\n\n### 3. 复杂度\n设解码后字符串长度为 `L`，时间与空间复杂度均为 `O(L)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    string s;\n    if (!(cin >> s)) return 0;\n\n    stack<int> cntSt;\n    stack<string> strSt;\n    string cur;\n    int k = 0;\n\n    for (char c : s) {\n        if (isdigit((unsigned char)c)) {\n            k = k * 10 + (c - '0');\n        } else if (c == '[') {\n            cntSt.push(k);\n            strSt.push(cur);\n            k = 0;\n            cur.clear();\n        } else if (c == ']') {\n            int repeat = cntSt.top();\n            cntSt.pop();\n            string prev = strSt.top();\n            strSt.pop();\n            for (int i = 0; i < repeat; ++i) {\n                prev += cur;\n            }\n            cur = prev;\n        } else {\n            cur.push_back(c);\n        }\n    }\n\n    cout << cur << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-739",
+    "lc_num": 739,
+    "order_idx": 72,
+    "title": "每日温度",
+    "category": "栈",
+    "difficulty": "中等",
+    "source": "hot100",
+    "is_must_memorize": false,
+    "tags": [
+      "栈",
+      "单调栈"
+    ],
+    "statement": "给定一个整数数组 `temperatures`，表示每天的温度，返回一个数组 `answer`，其中 `answer[i]` 是指对于第 `i` 天，下一个更高温度出现在**几天后**。\n\n如果气温在这之后都不会升高，请在该位置用 `0` 来代替。",
+    "input_format": "第一行一个整数 `n`，表示天数。\n第二行 `n` 个整数，表示每日温度。",
+    "output_format": "输出 `n` 个空格分隔的整数 `answer[0..n-1]`。",
+    "constraints_text": "1 <= n <= 10^5；30 <= temperatures[i] <= 100。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "8\n73 74 75 71 69 72 76 73\n",
+        "output": "1 1 4 2 1 1 0 0",
+        "explanation": "第 0 天(73)等 1 天到 74；第 2 天(75)等 4 天到第 6 天(76)。"
+      },
+      {
+        "input": "4\n30 40 50 60\n",
+        "output": "1 1 1 0",
+        "explanation": "每天温度严格上升，除最后一天外都只需等 1 天。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "8\n73 74 75 71 69 72 76 73\n",
+        "output": "1 1 4 2 1 1 0 0"
+      },
+      {
+        "input": "4\n30 40 50 60\n",
+        "output": "1 1 1 0"
+      },
+      {
+        "input": "4\n90 80 70 60\n",
+        "output": "0 0 0 0"
+      },
+      {
+        "input": "4\n50 50 50 50\n",
+        "output": "0 0 0 0"
+      },
+      {
+        "input": "1\n70\n",
+        "output": "0"
+      },
+      {
+        "input": "5\n70 70 70 70 75\n",
+        "output": "4 3 2 1 0"
+      }
+    ],
+    "hint_text": "典型的“找右边第一个严格大于自己的元素”：用单调递减栈存**下标**，一旦新温度 `temp[i] > temp[st.top()]` 就不断弹栈结算 `i - prev`。",
+    "solution_intuition": "### 1. 单调栈第一定律：求“右边第一个更大元素”\n栈里存放的是**“还没等到升温的那些天的下标”**，从栈底到栈顶对应温度**单调不递增**（谁热早就出栈了，留下的全在苦苦等升温）。\n\n### 2. 三行核心逻辑\n遍历第 `i` 天温度 `temp[i]`：\n1. 只要栈非空且 **`temp[i] > temp[st.top()]`**（注意是严格 `>`，相等不算升温！）：\n   - 说明第 `st.top()` 天终于等到了第一个更暖和的日子，就是第 `i` 天！\n   - 弹出 `prev = st.top()`，结算 `ans[prev] = i - prev`。\n2. 把当前下标 `i` 压栈，继续等它自己的升温日。\n3. 遍历结束后仍留在栈里的日子永远等不到升温，`ans` 初始全为 `0`，不用额外处理！\n\n### 3. 复杂度\n每个下标最多入栈一次、出栈一次，时间复杂度 `O(n)`，空间复杂度 `O(n)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<int> temp(n);\n    for (int i = 0; i < n; ++i) cin >> temp[i];\n\n    vector<int> ans(n, 0);\n    stack<int> st;\n    for (int i = 0; i < n; ++i) {\n        while (!st.empty() && temp[i] > temp[st.top()]) {\n            int prev = st.top();\n            st.pop();\n            ans[prev] = i - prev;\n        }\n        st.push(i);\n    }\n\n    for (int i = 0; i < n; ++i) {\n        if (i) cout << ' ';\n        cout << ans[i];\n    }\n    cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "id": "LC-84",
+    "lc_num": 84,
+    "order_idx": 73,
+    "title": "柱状图中最大的矩形",
+    "category": "栈",
+    "difficulty": "困难",
+    "source": "hot100",
+    "is_must_memorize": true,
+    "tags": [
+      "栈",
+      "单调栈",
+      "哨兵技巧",
+      "必背Hard"
+    ],
+    "statement": "给定 `n` 个非负整数，用来表示柱状图中各个柱子的高度。每个柱子彼此相邻，且宽度为 `1`。\n\n求在该柱状图中，能够勾勒出来的矩形的**最大面积**。",
+    "input_format": "第一行一个整数 `n`，表示柱子数量。\n第二行 `n` 个非负整数，表示每根柱子的高度。",
+    "output_format": "输出一个整数，表示最大矩形面积。",
+    "constraints_text": "1 <= n <= 10^5；0 <= heights[i] <= 10^4。",
+    "judge_mode": "exact",
+    "sample_cases": [
+      {
+        "input": "6\n2 1 5 6 2 3\n",
+        "output": "10",
+        "explanation": "高度为 5 和 6 的两根相邻柱子可构成 5 × 2 = 10 的最大矩形。"
+      },
+      {
+        "input": "2\n2 4\n",
+        "output": "4",
+        "explanation": "取高度 4 宽度 1 或高度 2 宽度 2，最大面积均为 4。"
+      }
+    ],
+    "judge_cases": [
+      {
+        "input": "6\n2 1 5 6 2 3\n",
+        "output": "10"
+      },
+      {
+        "input": "2\n2 4\n",
+        "output": "4"
+      },
+      {
+        "input": "3\n0 0 0\n",
+        "output": "0"
+      },
+      {
+        "input": "1\n9\n",
+        "output": "9"
+      },
+      {
+        "input": "5\n4 4 4 4 4\n",
+        "output": "20"
+      },
+      {
+        "input": "5\n3 3 0 2 2\n",
+        "output": "6"
+      },
+      {
+        "input": "5\n5 4 3 2 1\n",
+        "output": "9"
+      }
+    ],
+    "hint_text": "枚举每根柱子作为矩形高度，它能向左/右延伸到第一个严格更矮的柱子为止；在数组**首尾各补一个 `0` 哨兵**，配合单调递增栈一次扫描就能搞定，彻底消灭空栈和尾结算特判！",
+    "solution_intuition": "### 1. 必背核心思想：左右找第一根更矮的柱子 + 两端 `0` 哨兵\n若以某根柱子 `mid` 的高度 `h[mid]` 作为矩形的高，它能往左右撑开的最大宽度，取决于：\n- 左边第一根比它矮的柱子 `leftIdx`；\n- 右边第一根比它矮的柱子 `rightIdx`。\n宽度就是 **`rightIdx - leftIdx - 1`**，面积 = `h[mid] × width`！\n\n### 2. 为什么首尾各加一个 `0` 哨兵是神来之笔？\n构造长度 `n + 2` 的数组 `h`，令 **`h[0] = 0`**、**`h[n + 1] = 0`**，原柱子放 `h[1..n]`：\n- **左哨兵 `h[0] = 0`**：由于所有高度 `>= 0` 且弹栈条件是严格 `<`（`h[i] < h[st.back()]`），下标 `0` **永远不会被弹出**！弹完栈顶 `mid` 后，`st.back()` 一定存在且就是 `leftIdx`，**彻底消灭判空特判**。\n- **右哨兵 `h[n + 1] = 0`**：遍历到末尾时，把栈里所有正高度柱子一次性强制弹光结算，**彻底消灭循环后收尾代码**！\n\n### 3. 单调递增栈流程\n遍历 `i = 0 .. n + 1`：\n- `while (!st.empty() && h[i] < h[st.back()])`：\n  - `height = h[st.back()]; st.pop_back();`\n  - `width = i - st.back() - 1;`\n  - `best = max(best, (long long)height * width);`\n- `st.push_back(i);`\n\n### 4. 复杂度\n每根柱子进栈出栈各一次，时间复杂度 `O(n)`，空间复杂度 `O(n)`。",
+    "solution_code": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<int> h(n + 2, 0);\n    for (int i = 1; i <= n; ++i) cin >> h[i];\n\n    vector<int> st;\n    long long best = 0;\n    for (int i = 0; i < n + 2; ++i) {\n        while (!st.empty() && h[i] < h[st.back()]) {\n            int height = h[st.back()];\n            st.pop_back();\n            int leftIdx = st.back();\n            long long width = i - leftIdx - 1;\n            best = max(best, (long long)height * width);\n        }\n        st.push_back(i);\n    }\n    cout << best << '\\n';\n    return 0;\n}\n"
+  }
+]

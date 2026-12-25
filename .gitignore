@@ -1,0 +1,18 @@
+# Runtime user data, local SQLite DB, API keys, compiler temp & browser profile
+user_data/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Compiled Windows launcher (rebuild locally via: python scripts/build_exe.py)
+*.exe
+*.res
+*.ico
+
+# OS / IDE clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

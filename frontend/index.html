@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HOT100 ACM Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Segoe UI,Arial,sans-serif' font-weight='800' font-size='28'%3EAC%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo"><span class="logo-text">AC</span></div>
+        <div class="brand-title">HOT100 ACM</div>
+      </div>
+
+      <nav class="nav-list" id="nav-list">
+        <div class="nav-pill" id="nav-pill"></div>
+        <button class="nav-item active" data-view="arena">
+          <span class="nav-icon">◎</span>
+          <span class="nav-label">盲抽实战</span>
+          <span class="nav-badge" id="badge-arena" style="display:none"></span>
+        </button>
+        <button class="nav-item" data-view="workspace">
+          <span class="nav-icon">⌨</span>
+          <span class="nav-label">做题工作台</span>
+          <span class="nav-dot" id="ws-timer-dot" style="display:none"></span>
+        </button>
+        <button class="nav-item" data-view="flashcards">
+          <span class="nav-icon">⧉</span>
+          <span class="nav-label">背题翻牌</span>
+        </button>
+        <button class="nav-item" data-view="bank">
+          <span class="nav-icon">☰</span>
+          <span class="nav-label">题库总览</span>
+          <span class="nav-count" id="nav-bank-count">102</span>
+        </button>
+        <button class="nav-item" data-view="calendar">
+          <span class="nav-icon">▦</span>
+          <span class="nav-label">打卡与溯源</span>
+        </button>
+        <button class="nav-item" data-view="studio">
+          <span class="nav-icon">✦</span>
+          <span class="nav-label">综合与自建</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="blind-toggle-card" id="global-blind-card" title="隐藏题号、难度与分类标签">
+          <span class="blind-title">盲刷隐藏</span>
+          <label class="switch">
+            <input type="checkbox" id="global-blind-switch" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="sidebar-stats-mini">
+          <div class="mini-stat">
+            <span class="mini-val" id="sb-today-solved">0</span>
+            <span class="mini-lbl">今日</span>
+          </div>
+          <div class="mini-divider"></div>
+          <div class="mini-stat">
+            <span class="mini-val" id="sb-streak">0</span>
+            <span class="mini-lbl">连续</span>
+          </div>
+          <div class="mini-divider"></div>
+          <div class="mini-stat">
+            <span class="mini-val" id="sb-hot-solved">0/100</span>
+            <span class="mini-lbl">进度</span>
+          </div>
+        </div>
+
+        <div class="sidebar-actions">
+          <div class="compiler-pill" id="compiler-pill" title="本地 C++17 编译器">
+            <span class="status-dot"></span>
+            <span class="compiler-text">g++ 检测中</span>
+          </div>
+          <button class="icon-btn" id="btn-theme" title="切换深浅主题">☀</button>
+          <button class="icon-btn" id="btn-settings" title="设置">⚙</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-stage">
+      <div id="view-root" class="view-root"></div>
+    </main>
+  </div>
+
+  <div id="modal-root" class="modal-backdrop hidden"></div>
+  <div id="toast-root" class="toast-stack"></div>
+
+  <script src="/editor.js"></script>
+  <script src="/views.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

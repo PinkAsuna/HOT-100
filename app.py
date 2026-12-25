@@ -1,0 +1,179 @@
+import logging
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+import webbrowser
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+# Keep ALL runtime data, cache, logs, and temp files strictly inside project dir (D:\)
+LOG_DIR = os.path.join(ROOT, "user_data")
+os.makedirs(LOG_DIR, exist_ok=True)
+if sys.stdout is None or sys.stderr is None:
+    _log_fp = open(os.path.join(LOG_DIR, "app.log"), "a", encoding="utf-8", buffering=1)
+    if sys.stdout is None:
+        sys.stdout = _log_fp
+    if sys.stderr is None:
+        sys.stderr = _log_fp
+
+# Preserve outbound proxy for optional Gemini API calls
+_saved_proxy = (
+    os.environ.get("HTTPS_PROXY")
+    or os.environ.get("https_proxy")
+    or os.environ.get("HTTP_PROXY")
+    or os.environ.get("http_proxy")
+    or os.environ.get("ALL_PROXY")
+    or os.environ.get("all_proxy")
+)
+if _saved_proxy:
+    os.environ["HOT100_OUTBOUND_PROXY"] = _saved_proxy
+
+from werkzeug.serving import make_server
+from backend.server import create_app
+
+
+def _is_our_server_alive(port: int) -> bool:
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/heartbeat", method="POST")
+        # Bypass any system proxy for localhost check
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(req, timeout=0.4) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def find_free_port(preferred=5179) -> int:
+    # bind() checks availability in <0.2ms on Windows (zero 2s TCP SYN stall)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(("127.0.0.1", preferred))
+            return preferred
+        except OSError:
+            pass
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def start_server_fast(port: int):
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)
+    flask_app = create_app()
+    srv = make_server("127.0.0.1", port, flask_app, threaded=True)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    return srv, flask_app
+
+
+def find_chromium_app_host():
+    candidates = [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        shutil.which("msedge"),
+        shutil.which("chrome"),
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+def launch_native_app_window(url: str, srv, flask_app):
+    exe = find_chromium_app_host()
+    if not exe:
+        webbrowser.open(url)
+        if srv:
+            try:
+                while True:
+                    time.sleep(1)
+            except KeyboardInterrupt:
+                srv.shutdown()
+        return
+
+    profile_dir = os.path.join(LOG_DIR, "app_profile")
+    os.makedirs(profile_dir, exist_ok=True)
+
+    # Lean memory flags: disable Edge sidebar, Discover, sync, extensions, background persistence
+    cmd = [
+        exe,
+        f"--app={url}",
+        f"--user-data-dir={profile_dir}",
+        "--window-size=1420,880",
+        "--new-window",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-background-mode",
+        "--disable-background-networking",
+        "--disable-sync",
+        "--disable-component-update",
+        "--disable-extensions",
+        "--disable-features=msEdgeWelcomePage,msEdgeSidebarV2,EdgeCollections,msEdgeDiscover,Translate,msEdgeSuperDragDropSupported,msEdgeSuperDragDropSupportedChina,msEdgeSuperDragDefaultEnabledChina",
+        "--proxy-bypass-list=127.0.0.1;localhost;<local>",
+    ]
+    t_launch = time.time()
+    proc = subprocess.Popen(cmd)
+    if srv is None:
+        # Reused existing server instance; no need to keep this second helper process alive
+        return
+
+    try:
+        proc.wait()
+        # Only if Edge handed off immediately (<3s), wait until frontend heartbeat stops (10s)
+        if time.time() - t_launch < 3.0:
+            flask_app.config["LAST_HEARTBEAT"] = time.time()
+            while time.time() - flask_app.config.get("LAST_HEARTBEAT", 0) < 10.0:
+                time.sleep(1.5)
+    finally:
+        try:
+            srv.shutdown()
+        except Exception:
+            pass
+
+
+def main():
+    # Single-instance optimization: if our backend is already running on 5179, reuse it!
+    if "--server-only" not in sys.argv and _is_our_server_alive(5179):
+        url = "http://127.0.0.1:5179"
+        if "--browser" in sys.argv:
+            webbrowser.open(url)
+        else:
+            launch_native_app_window(url, None, None)
+        return
+
+    port = find_free_port(5179)
+    srv, flask_app = start_server_fast(port)
+    url = f"http://127.0.0.1:{port}"
+
+    if "--server-only" in sys.argv:
+        print(f"HOT100 ACM Studio Server running at {url}", flush=True)
+        try:
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            srv.shutdown()
+        return
+
+    if "--browser" in sys.argv:
+        print(f"HOT100 ACM Studio 已运行在 {url}", flush=True)
+        webbrowser.open(url)
+        try:
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            srv.shutdown()
+        return
+
+    launch_native_app_window(url, srv, flask_app)
+
+
+if __name__ == "__main__":
+    main()
