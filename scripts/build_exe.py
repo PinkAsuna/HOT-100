@@ -9,11 +9,56 @@ BUILD_DIR = os.path.join(ROOT, "user_data", "exe_build")
 OUT_EXE = os.path.join(ROOT, "HOT100_ACM_Studio.exe")
 
 
+def _make_pure_python_ico(ico_path: str):
+    """Zero-dependency fallback PNG-in-ICO generator (no PyQt6/Pillow needed)."""
+    import zlib
+
+    def make_png(sz: int) -> bytes:
+        # Crisp #2563EB rounded badge with subtle border
+        r_rad = max(2, int(sz * 0.22))
+        margin = max(1, int(sz * 0.06))
+        rows = []
+        for y in range(sz):
+            row = bytearray([0])
+            for x in range(sz):
+                dx = max(margin + r_rad - x, 0, x - (sz - 1 - margin - r_rad))
+                dy = max(margin + r_rad - y, 0, y - (sz - 1 - margin - r_rad))
+                inside = (x >= margin and x < sz - margin and y >= margin and y < sz - margin and (dx * dx + dy * dy <= r_rad * r_rad))
+                if inside:
+                    row.extend((37, 99, 235, 255))
+                else:
+                    row.extend((0, 0, 0, 0))
+            rows.append(bytes(row))
+        raw = b"".join(rows)
+
+        def chunk(tag: bytes, data: bytes) -> bytes:
+            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+        ihdr = struct.pack(">IIBBBBB", sz, sz, 8, 6, 0, 0, 0)
+        return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+
+    sizes = [16, 32, 48, 64]
+    blobs = [(s, make_png(s)) for s in sizes]
+    header = struct.pack("<HHH", 0, 1, len(blobs))
+    offset = 6 + 16 * len(blobs)
+    entries, payload = b"", b""
+    for sz, b in blobs:
+        entries += struct.pack("<BBBBHHII", sz, sz, 0, 0, 1, 32, len(b), offset)
+        offset += len(b)
+        payload += b
+    with open(ico_path, "wb") as f:
+        f.write(header + entries + payload)
+
+
 def generate_icon(ico_path: str):
     """Generate a crisp multi-size Windows .ico (blue rounded badge with white 'AC')."""
-    from PyQt6.QtCore import Qt, QBuffer, QIODevice
-    from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QLinearGradient
-    from PyQt6.QtWidgets import QApplication
+    try:
+        from PyQt6.QtCore import Qt, QBuffer, QIODevice
+        from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QLinearGradient
+        from PyQt6.QtWidgets import QApplication
+    except ImportError:
+        _make_pure_python_ico(ico_path)
+        return
 
     app = QApplication.instance() or QApplication(sys.argv)
     sizes = [16, 32, 48, 64, 128, 256]
@@ -91,9 +136,12 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         return 1;
     }
 
-    std::wstring pyw = L"D:\\Anaconda\\pythonw.exe";
-    if (!fileExists(pyw)) {
-        pyw = L"pythonw.exe";
+    std::wstring pyw = L"pythonw.exe";
+    wchar_t foundPyw[MAX_PATH] = {0};
+    if (SearchPathW(NULL, L"pythonw.exe", NULL, MAX_PATH, foundPyw, NULL) > 0) {
+        pyw = foundPyw;
+    } else if (fileExists(L"D:\\Anaconda\\pythonw.exe")) {
+        pyw = L"D:\\Anaconda\\pythonw.exe";
     }
 
     std::wstring cmdLine = L"\"" + pyw + L"\" \"" + appPy + L"\"";
