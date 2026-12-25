@@ -136,12 +136,14 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         return 1;
     }
 
-    std::wstring pyw = L"pythonw.exe";
-    wchar_t foundPyw[MAX_PATH] = {0};
-    if (SearchPathW(NULL, L"pythonw.exe", NULL, MAX_PATH, foundPyw, NULL) > 0) {
-        pyw = foundPyw;
-    } else if (fileExists(L"D:\\Anaconda\\pythonw.exe")) {
-        pyw = L"D:\\Anaconda\\pythonw.exe";
+    std::wstring pyw = L"__EMBEDDED_PYW__";
+    if (!fileExists(pyw)) {
+        wchar_t foundPyw[MAX_PATH] = {0};
+        if (SearchPathW(NULL, L"pythonw.exe", NULL, MAX_PATH, foundPyw, NULL) > 0) {
+            pyw = foundPyw;
+        } else {
+            pyw = L"pythonw.exe";
+        }
     }
 
     std::wstring cmdLine = L"\"" + pyw + L"\" \"" + appPy + L"\"";
@@ -185,10 +187,17 @@ def build():
 
     generate_icon(ico_path)
 
+    pyw_candidate = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "pythonw.exe")
+    if not os.path.isfile(pyw_candidate):
+        pyw_candidate = os.path.abspath(sys.executable)
+    escaped_pyw = pyw_candidate.replace("\\", "\\\\")
+    escaped_root = ROOT.replace("\\", "\\\\")
+    cpp_src = LAUNCHER_CPP.replace("__EMBEDDED_PYW__", escaped_pyw).replace(r'L"D:\\HOT100_ACM_Studio"', f'L"{escaped_root}"')
+
     with open(rc_path, "w", encoding="utf-8") as f:
         f.write('1 ICON "app.ico"\n')
     with open(cpp_path, "w", encoding="utf-8") as f:
-        f.write(LAUNCHER_CPP)
+        f.write(cpp_src)
 
     gxx = shutil.which("g++") or r"D:\msys64\ucrt64\bin\g++.exe"
     windres = shutil.which("windres") or r"D:\msys64\ucrt64\bin\windres.exe"
