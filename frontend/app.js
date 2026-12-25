@@ -43,10 +43,10 @@
       timers: {},        // per-problem independent elapsed timer (preserved across A <-> B switches!)
       codeCache: {},     // per-problem instant code buffer across switches
       historyCache: {},  // per-problem Undo/Redo stacks preserved across tab/problem switches!
-      splitRatio: 45,
+      splitRatio: Number(localStorage.getItem('hot100_split_ratio')) || 36,
       editor: null,
       code: '',
-      fontSize: 13.5,
+      fontSize: Number(localStorage.getItem('hot100_font_size')) || 14.5,
       forceRevealMeta: false,
       revealed: { hint: false, intuition: false, code: false, chat: false },
       draftTimer: null,
@@ -607,9 +607,17 @@
       };
     });
     const fDec = root.querySelector('#btn-font-dec');
-    if (fDec) fDec.onclick = () => { S.ws.fontSize = Math.max(11, S.ws.fontSize - 1); if (S.ws.editor) S.ws.editor.setFontSize(S.ws.fontSize); };
+    if (fDec) fDec.onclick = () => {
+      S.ws.fontSize = Math.max(11, S.ws.fontSize - 1);
+      localStorage.setItem('hot100_font_size', String(S.ws.fontSize));
+      if (S.ws.editor) S.ws.editor.setFontSize(S.ws.fontSize);
+    };
     const fInc = root.querySelector('#btn-font-inc');
-    if (fInc) fInc.onclick = () => { S.ws.fontSize = Math.min(20, S.ws.fontSize + 1); if (S.ws.editor) S.ws.editor.setFontSize(S.ws.fontSize); };
+    if (fInc) fInc.onclick = () => {
+      S.ws.fontSize = Math.min(22, S.ws.fontSize + 1);
+      localStorage.setItem('hot100_font_size', String(S.ws.fontSize));
+      if (S.ws.editor) S.ws.editor.setFontSize(S.ws.fontSize);
+    };
 
     // Console controls
     root.querySelectorAll('[data-ws-ctab]').forEach(btn => {
@@ -640,9 +648,10 @@
         resizer.classList.add('dragging');
         const onMove = (ev) => {
           const rect = split.getBoundingClientRect();
-          const pct = Math.max(26, Math.min(68, ((ev.clientX - rect.left) / rect.width) * 100));
+          const pct = Math.max(24, Math.min(64, ((ev.clientX - rect.left) / rect.width) * 100));
           S.ws.splitRatio = pct;
           leftPane.style.width = pct + '%';
+          localStorage.setItem('hot100_split_ratio', String(Math.round(pct)));
         };
         const onUp = () => {
           resizer.classList.remove('dragging');

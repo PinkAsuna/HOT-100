@@ -87,6 +87,57 @@ def find_chromium_app_host():
     return None
 
 
+def _get_centered_window_rect():
+    """Return adaptive centered (x, y, w, h) matching the primary desktop work area."""
+    w, h, x, y = 1520, 920, 180, 70
+    if os.name == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+            rect = wintypes.RECT()
+            if ctypes.windll.user32.SystemParametersInfoW(48, 0, ctypes.byref(rect), 0):
+                work_w = rect.right - rect.left
+                work_h = rect.bottom - rect.top
+                w = max(1200, min(1820, int(work_w * 0.76)))
+                h = max(760, min(1120, int(work_h * 0.84)))
+                x = rect.left + max(0, (work_w - w) // 2)
+                y = rect.top + max(0, (work_h - h) // 2)
+        except Exception:
+            pass
+    return x, y, w, h
+
+
+def _apply_centered_placement_to_profile(profile_dir: str, x: int, y: int, w: int, h: int):
+    """Ensure Edge/Chrome opens centered instead of reusing a stale corner placement."""
+    import json
+    pref_path = os.path.join(profile_dir, "Default", "Preferences")
+    if not os.path.isfile(pref_path):
+        return
+    try:
+        with open(pref_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        placement = {
+            "bottom": y + h,
+            "left": x,
+            "maximized": False,
+            "right": x + w,
+            "top": y,
+            "work_area_bottom": y + h + 100,
+            "work_area_left": 0,
+            "work_area_right": x + w + 100,
+            "work_area_top": 0,
+        }
+        data.setdefault("browser", {})["window_placement"] = placement
+        # Also update app-specific placement entries if present
+        if isinstance(data.get("browser", {}).get("app_window_placement"), dict):
+            for k in list(data["browser"]["app_window_placement"].keys()):
+                data["browser"]["app_window_placement"][k] = dict(placement)
+        with open(pref_path, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+    except Exception:
+        pass
+
+
 def launch_native_app_window(url: str, srv, flask_app):
     exe = find_chromium_app_host()
     if not exe:
@@ -101,13 +152,16 @@ def launch_native_app_window(url: str, srv, flask_app):
 
     profile_dir = os.path.join(LOG_DIR, "app_profile")
     os.makedirs(profile_dir, exist_ok=True)
+    wx, wy, ww, wh = _get_centered_window_rect()
+    _apply_centered_placement_to_profile(profile_dir, wx, wy, ww, wh)
 
     # Lean memory flags: disable Edge sidebar, Discover, sync, extensions, background persistence
     cmd = [
         exe,
         f"--app={url}",
         f"--user-data-dir={profile_dir}",
-        "--window-size=1420,880",
+        f"--window-size={ww},{wh}",
+        f"--window-position={wx},{wy}",
         "--new-window",
         "--no-first-run",
         "--no-default-browser-check",

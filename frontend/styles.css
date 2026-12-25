@@ -164,7 +164,7 @@ html, body {
 }
 
 .sidebar {
-  width: 238px;
+  width: 208px;
   flex-shrink: 0;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border-subtle);
@@ -1086,9 +1086,9 @@ html, body {
 }
 
 .ws-pane-left {
-  width: 45%;
-  min-width: 310px;
-  max-width: 68%;
+  width: 36%;
+  min-width: 260px;
+  max-width: 64%;
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--border-subtle);
@@ -1421,7 +1421,7 @@ html, body {
 
 /* Bottom Console & Judge Drawer */
 .ws-console {
-  height: 248px;
+  height: 214px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
