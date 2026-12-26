@@ -221,6 +221,30 @@ def launch_native_app_window(url: str, srv, flask_app):
         os._exit(0)
 
 
+def _is_pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        try:
+            import ctypes
+            SYNCHRONIZE = 0x00100000
+            WAIT_TIMEOUT = 0x00000102
+            h = ctypes.windll.kernel32.OpenProcess(SYNCHRONIZE, False, int(pid))
+            if not h:
+                return False
+            try:
+                return ctypes.windll.kernel32.WaitForSingleObject(h, 0) == WAIT_TIMEOUT
+            finally:
+                ctypes.windll.kernel32.CloseHandle(h)
+        except Exception:
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
 def main():
     # Single-instance check: reuse ONLY if running backend matches latest code; if stale, replace it!
     if "--server-only" not in sys.argv:
@@ -260,12 +284,21 @@ def main():
 
     if "--attach-edge" in sys.argv:
         # Hot-attach backend to an already-running HOT100 Edge app window without losing open tabs
+        watch_pid = 0
+        for arg in sys.argv:
+            if arg.startswith("--watch-pid="):
+                try:
+                    watch_pid = int(arg.split("=", 1)[1])
+                except ValueError:
+                    watch_pid = 0
         flask_app.config["LAST_HEARTBEAT"] = time.time()
         try:
             while True:
                 time.sleep(1.0)
                 if flask_app.config.get("SHUTDOWN_REQUESTED"):
                     break
+                if watch_pid > 0 and _is_pid_alive(watch_pid):
+                    continue
                 if flask_app.config.get("ACTIVE_CLIENTS", 0) > 0:
                     continue
                 if time.time() - flask_app.config.get("LAST_HEARTBEAT", 0) < 15.0:
