@@ -381,30 +381,30 @@
         outHtml = `<div class="judge-progress" style="padding:16px"><div class="progress-track"><div class="progress-bar-indet"></div></div><div style="font-size:12px;color:var(--text-secondary)">${t('running_msg')}</div></div>`;
       } else if (cr) {
         if (cr.verdict === 'CE') {
-          outHtml = `<div style="color:var(--amber);font-weight:700;margin-bottom:6px">CE (${cr.compile_ms || 0}ms)</div>${escapeHtml(cr.compile_error || '')}`;
+          outHtml = `<div style="color:var(--amber);font-weight:700;margin-bottom:6px">CE (${cr.compile_ms || 0}ms)</div><pre class="custom-pre">${escapeHtml(cr.compile_error || '')}</pre>`;
         } else if (cr.verdict === 'TLE') {
-          outHtml = `<div style="color:#7c3aed;font-weight:700;margin-bottom:6px">TLE</div>${escapeHtml(cr.stderr || '')}`;
+          outHtml = `<div style="color:#7c3aed;font-weight:700;margin-bottom:6px">TLE</div><pre class="custom-pre">${escapeHtml(cr.stderr || '')}</pre>`;
         } else if (cr.verdict === 'RE') {
-          outHtml = `<div style="color:var(--rose);font-weight:700;margin-bottom:6px">RE (${cr.time_ms}ms)</div>${escapeHtml(cr.stderr || '')}\n${escapeHtml(cr.stdout || '')}`;
+          outHtml = `<div style="color:var(--rose);font-weight:700;margin-bottom:6px">RE (${cr.time_ms}ms)</div><pre class="custom-pre">${escapeHtml(cr.stderr || '')}${cr.stdout ? '\n' + escapeHtml(cr.stdout) : ''}</pre>`;
         } else if (cr.verdict === 'WA') {
           outHtml = `
-            <div style="color:var(--rose);font-weight:800;margin-bottom:8px">✕ Wrong Answer (${cr.time_ms}ms)</div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div style="color:var(--rose);font-weight:800;margin-bottom:6px">✕ Wrong Answer (${cr.time_ms}ms)</div>
+            <div class="custom-diff-grid">
               <div>
                 <div style="font-size:11px;color:var(--rose);font-weight:700;margin-bottom:3px">${t('lbl_output')}</div>
-                <div style="padding:7px 9px;border-radius:7px;background:var(--rose-soft)">${escapeHtml(cr.stdout || '(empty)')}</div>
+                <pre class="custom-diff-val" style="background:var(--rose-soft)">${escapeHtml(cr.stdout || '(empty)')}</pre>
               </div>
               <div>
                 <div style="font-size:11px;color:var(--green);font-weight:700;margin-bottom:3px">${t('lbl_expected')}</div>
-                <div style="padding:7px 9px;border-radius:7px;background:var(--green-soft)">${escapeHtml(cr.expected || '(empty)')}</div>
+                <pre class="custom-diff-val" style="background:var(--green-soft)">${escapeHtml(cr.expected || '(empty)')}</pre>
               </div>
             </div>
-            ${cr.stderr ? `\n<span style="color:var(--amber)">[stderr]\n${escapeHtml(cr.stderr)}</span>` : ''}
+            ${cr.stderr ? `<pre class="custom-pre" style="color:var(--amber);margin-top:6px">[stderr]\n${escapeHtml(cr.stderr)}</pre>` : ''}
           `;
         } else if (cr.verdict === 'AC') {
-          outHtml = `<div style="color:var(--green);font-weight:800;margin-bottom:6px">✓ Accepted · ${cr.compile_ms}ms / ${cr.time_ms}ms</div>${escapeHtml(cr.stdout || '(empty)')}${cr.stderr ? `\n<span style="color:var(--amber)">[stderr]\n${escapeHtml(cr.stderr)}</span>` : ''}`;
+          outHtml = `<div style="color:var(--green);font-weight:800;margin-bottom:6px">✓ Accepted · ${cr.compile_ms}ms / ${cr.time_ms}ms</div><pre class="custom-pre">${escapeHtml(cr.stdout || '(empty)')}</pre>${cr.stderr ? `<pre class="custom-pre" style="color:var(--amber);margin-top:6px">[stderr]\n${escapeHtml(cr.stderr)}</pre>` : ''}`;
         } else {
-          outHtml = `<div style="color:var(--text-secondary);font-weight:700;margin-bottom:6px">已运行 · ${cr.compile_ms}ms / ${cr.time_ms}ms</div>${escapeHtml(cr.stdout || '(empty)')}${cr.stderr ? `\n<span style="color:var(--amber)">[stderr]\n${escapeHtml(cr.stderr)}</span>` : ''}`;
+          outHtml = `<div style="color:var(--text-secondary);font-weight:700;margin-bottom:6px">已运行 · ${cr.compile_ms}ms / ${cr.time_ms}ms</div><pre class="custom-pre">${escapeHtml(cr.stdout || '(empty)')}</pre>${cr.stderr ? `<pre class="custom-pre" style="color:var(--amber);margin-top:6px">[stderr]\n${escapeHtml(cr.stderr)}</pre>` : ''}`;
         }
       }
       return `
