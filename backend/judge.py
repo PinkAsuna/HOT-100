@@ -1,3 +1,4 @@
+import contextlib
 import math
 import os
 import shutil
@@ -8,6 +9,43 @@ from backend.db import USER_DATA_DIR, get_settings, get_stress_cache, save_stres
 from backend.stress_gen import generate_stress_inputs
 
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+
+
+@contextlib.contextmanager
+def _safe_temp_dir():
+    """Windows-safe TemporaryDirectory that never throws WinError 5 when AV/WER locks crashed main.exe."""
+    tmp_root = os.path.join(USER_DATA_DIR, "judge_tmp")
+    os.makedirs(tmp_root, exist_ok=True)
+    # Opportunistically sweep any previously locked leftover temp dirs (>30s old)
+    now = time.time()
+    try:
+        for entry in os.scandir(tmp_root):
+            if entry.is_dir():
+                try:
+                    if now - entry.stat().st_mtime > 30:
+                        shutil.rmtree(entry.path, ignore_errors=True)
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    with tempfile.TemporaryDirectory(dir=tmp_root, ignore_cleanup_errors=True) as td:
+        yield td
+
+
+def _format_re_message(returncode: int, stderr: str) -> str:
+    err = (stderr or "").strip()
+    if err:
+        return err[:4000]
+    code_u32 = returncode & 0xFFFFFFFF
+    hints = {
+        0xC0000005: "运行时错误 (Segmentation Fault / 内存越界访问，退出码 0xC0000005)：请检查数组下标越界、空指针访问或循环条件写错。",
+        0xC00000FD: "运行时错误 (Stack Overflow / 栈溢出，退出码 0xC00000FD)：请检查递归终止条件或是否陷入无限递归。",
+        0xC0000094: "运行时错误 (Integer Divide by Zero / 除以零，退出码 0xC0000094)。",
+        0xC0000409: "运行时错误 (Stack Buffer Overrun / 缓冲区溢出，退出码 0xC0000409)。",
+    }
+    if code_u32 in hints:
+        return hints[code_u32]
+    return f"运行时错误（非零退出码: {returncode}）"
 
 COMMON_GXX_PATHS = [
     r"D:\msys64\ucrt64\bin\g++.exe",
@@ -199,7 +237,7 @@ def _compute_expected_for_input(prob: dict, stdin_text: str, gxx: str):
     env = _build_env(gxx)
 
     if not os.path.isfile(ref_exe):
-        with tempfile.TemporaryDirectory(dir=os.path.join(USER_DATA_DIR, "judge_tmp")) as td:
+        with _safe_temp_dir() as td:
             ok, tmp_exe, _, _ = _compile_cpp(sol_code, td, gxx, "-O2")
             if not ok:
                 return None
@@ -233,8 +271,7 @@ def run_custom(code: str, stdin_text: str, timeout_sec: float = 2.5, prob: dict 
     if not gxx:
         return {"ok": False, "verdict": "CE", "compile_error": "未找到 g++ 编译器，请在设置页面配置路径。"}
 
-    os.makedirs(os.path.join(USER_DATA_DIR, "judge_tmp"), exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=os.path.join(USER_DATA_DIR, "judge_tmp")) as td:
+    with _safe_temp_dir() as td:
         ok, exe, compile_ms, cerr = _compile_cpp(code, td, gxx, settings.get("compile_opt", "-O2"))
         if not ok:
             return {
@@ -270,7 +307,7 @@ def run_custom(code: str, stdin_text: str, timeout_sec: float = 2.5, prob: dict 
                     "time_ms": run_ms,
                     "exit_code": proc.returncode,
                     "stdout": proc.stdout[:12000],
-                    "stderr": (proc.stderr or f"非零退出码: {proc.returncode}")[:4000],
+                    "stderr": _format_re_message(proc.returncode, proc.stderr),
                 }
 
             expected = _compute_expected_for_input(prob, stdin_text, gxx) if prob else None
@@ -338,9 +375,8 @@ def get_or_build_stress_cases(prob: dict):
     if not gxx:
         return []
 
-    os.makedirs(os.path.join(USER_DATA_DIR, "judge_tmp"), exist_ok=True)
     built = []
-    with tempfile.TemporaryDirectory(dir=os.path.join(USER_DATA_DIR, "judge_tmp")) as td:
+    with _safe_temp_dir() as td:
         ok, exe, _, _ = _compile_cpp(sol_code, td, gxx, "-O2")
         if not ok:
             return []
@@ -382,8 +418,7 @@ def judge_submission(code: str, judge_cases: list, judge_mode: str = "exact", ti
             "cases": [],
         }
 
-    os.makedirs(os.path.join(USER_DATA_DIR, "judge_tmp"), exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=os.path.join(USER_DATA_DIR, "judge_tmp")) as td:
+    with _safe_temp_dir() as td:
         ok, exe, compile_ms, cerr = _compile_cpp(code, td, gxx, settings.get("compile_opt", "-O2"))
         if not ok:
             return {
@@ -433,7 +468,7 @@ def judge_submission(code: str, judge_cases: list, judge_mode: str = "exact", ti
                         "input": _preview(inp),
                         "expected": _preview(exp),
                         "actual": _preview(proc.stdout),
-                        "stderr": (proc.stderr or f"退出码 {proc.returncode}")[:800],
+                        "stderr": _format_re_message(proc.returncode, proc.stderr)[:800],
                     })
                 else:
                     matched = compare_output(proc.stdout, exp, judge_mode)
