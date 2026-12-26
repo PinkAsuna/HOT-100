@@ -359,12 +359,17 @@ class CppEditor {
 
   _applyEdit(newValue, newStart, newEnd = newStart) {
     this._pushUndo(this._currentSnap());
+    const prevTop = this.textarea.scrollTop;
+    const prevLeft = this.textarea.scrollLeft;
     this.textarea.value = newValue;
     this.textarea.selectionStart = newStart;
     this.textarea.selectionEnd = newEnd;
+    this.textarea.scrollTop = prevTop;
+    this.textarea.scrollLeft = prevLeft;
     this.lastSnap = { value: newValue, start: newStart, end: newEnd };
     this.lastInputTime = 0; // force next typing burst to record a clean checkpoint
     this._render();
+    this._ensureCaretVisible();
     this.onChange(newValue);
   }
 
@@ -372,12 +377,17 @@ class CppEditor {
     if (this.undoStack.length === 0) return;
     this.redoStack.push(this._currentSnap());
     const prev = this.undoStack.pop();
+    const prevTop = this.textarea.scrollTop;
+    const prevLeft = this.textarea.scrollLeft;
     this.textarea.value = prev.value;
     this.textarea.selectionStart = prev.start;
     this.textarea.selectionEnd = prev.end;
+    this.textarea.scrollTop = prevTop;
+    this.textarea.scrollLeft = prevLeft;
     this.lastSnap = { ...prev };
     this.lastInputTime = 0;
     this._render();
+    this._ensureCaretVisible();
     this.onChange(prev.value);
   }
 
@@ -385,13 +395,68 @@ class CppEditor {
     if (this.redoStack.length === 0) return;
     this.undoStack.push(this._currentSnap());
     const next = this.redoStack.pop();
+    const prevTop = this.textarea.scrollTop;
+    const prevLeft = this.textarea.scrollLeft;
     this.textarea.value = next.value;
     this.textarea.selectionStart = next.start;
     this.textarea.selectionEnd = next.end;
+    this.textarea.scrollTop = prevTop;
+    this.textarea.scrollLeft = prevLeft;
     this.lastSnap = { ...next };
     this.lastInputTime = 0;
     this._render();
+    this._ensureCaretVisible();
     this.onChange(next.value);
+  }
+
+  _measureTextWidth(text, font) {
+    if (!this._measureCtx) {
+      const c = document.createElement('canvas');
+      this._measureCtx = c.getContext('2d');
+    }
+    if (!this._measureCtx) return text.length * (this.fontSize * 0.6);
+    this._measureCtx.font = font;
+    // Expand tabs to 4 spaces matching tab-size: 4
+    return this._measureCtx.measureText(text.replace(/\t/g, '    ')).width;
+  }
+
+  _ensureCaretVisible() {
+    const ta = this.textarea;
+    if (!ta || ta.clientHeight <= 0) return;
+    const pos = ta.selectionEnd;
+    const val = ta.value;
+    const before = val.slice(0, pos);
+    const lastNl = before.lastIndexOf('\n');
+    let lineIdx = 0;
+    for (let i = 0; i < before.length; i++) {
+      if (before.charCodeAt(i) === 10) lineIdx++;
+    }
+    const colText = before.slice(lastNl + 1);
+
+    const cs = getComputedStyle(ta);
+    const lineHeight = parseFloat(cs.lineHeight) || (this.fontSize * 1.6);
+    const padTop = parseFloat(cs.paddingTop) || 14;
+    const padLeft = parseFloat(cs.paddingLeft) || 16;
+
+    const caretTop = padTop + lineIdx * lineHeight;
+    const caretBottom = caretTop + lineHeight;
+    const vMargin = lineHeight * 1.5;
+
+    if (caretBottom + vMargin > ta.scrollTop + ta.clientHeight) {
+      ta.scrollTop = Math.max(0, caretBottom + vMargin - ta.clientHeight);
+    } else if (caretTop - vMargin < ta.scrollTop) {
+      ta.scrollTop = Math.max(0, caretTop - vMargin);
+    }
+
+    const fontSpec = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const caretX = padLeft + this._measureTextWidth(colText, fontSpec);
+    if (caretX + 48 > ta.scrollLeft + ta.clientWidth) {
+      ta.scrollLeft = Math.max(0, caretX + 48 - ta.clientWidth);
+    } else if (caretX - 24 < ta.scrollLeft) {
+      ta.scrollLeft = Math.max(0, caretX - 24);
+    }
+
+    this._syncScroll();
   }
 
   _render() {
@@ -429,10 +494,18 @@ class CppEditor {
       this.lastSnap = this._currentSnap();
       this.lastInputTime = now;
       this._render();
+      this._ensureCaretVisible();
       this.onChange(ta.value);
     });
 
     ta.addEventListener('scroll', () => this._syncScroll());
+
+    // Keep highlight/gutter in sync after arrow keys / PageUp / PageDown / Home / End
+    ta.addEventListener('keyup', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) {
+        this._ensureCaretVisible();
+      }
+    });
 
     const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
 
