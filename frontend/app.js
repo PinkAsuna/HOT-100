@@ -1360,13 +1360,23 @@
   }
 
   function connectLifecycleStream() {
-    try {
-      const es = new EventSource('/api/stream');
-      es.onerror = () => {
-        // Browser auto-reconnects if server is temporarily reloading
-      };
-      window.addEventListener('beforeunload', () => { try { es.close(); } catch (_) {} });
-    } catch (_) {}
+    let es = null;
+    let closedByUnload = false;
+    function openStream() {
+      if (closedByUnload) return;
+      try {
+        es = new EventSource('/api/stream');
+        es.onerror = () => {
+          try { es.close(); } catch (_) {}
+          if (!closedByUnload) setTimeout(openStream, 2500);
+        };
+      } catch (_) {}
+    }
+    openStream();
+    window.addEventListener('beforeunload', () => {
+      closedByUnload = true;
+      try { if (es) es.close(); } catch (_) {}
+    });
   }
 
   document.addEventListener('DOMContentLoaded', () => {

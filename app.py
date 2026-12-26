@@ -191,7 +191,9 @@ def launch_native_app_window(url: str, srv, flask_app):
         "--disable-sync",
         "--disable-component-update",
         "--disable-extensions",
-        "--disable-features=msEdgeWelcomePage,msEdgeSidebarV2,EdgeCollections,msEdgeDiscover,Translate,msEdgeSuperDragDropSupported,msEdgeSuperDragDropSupportedChina,msEdgeSuperDragDefaultEnabledChina",
+        "--disable-background-timer-throttling",
+        "--disable-renderer-backgrounding",
+        "--disable-features=msEdgeWelcomePage,msEdgeSidebarV2,EdgeCollections,msEdgeDiscover,Translate,msEdgeSleepingTabs,msEdgeEfficiencyMode,msEdgeSuperDragDropSupported,msEdgeSuperDragDropSupportedChina,msEdgeSuperDragDefaultEnabledChina",
         "--proxy-bypass-list=127.0.0.1;localhost;<local>",
     ]
     proc = subprocess.Popen(cmd)
@@ -200,21 +202,19 @@ def launch_native_app_window(url: str, srv, flask_app):
         return
 
     try:
-        # Give browser up to 12s to open and connect SSE lifecycle stream
+        # Keep backend alive unconditionally while the launched Edge window process is alive!
+        # Only exit after the Edge window closes AND all SSE clients have been gone >5s.
         flask_app.config["LAST_HEARTBEAT"] = time.time()
         start_t = time.time()
         while True:
             time.sleep(0.5)
             if flask_app.config.get("SHUTDOWN_REQUESTED"):
                 break
-            active = flask_app.config.get("ACTIVE_CLIENTS", 0)
-            idle = time.time() - flask_app.config.get("LAST_HEARTBEAT", start_t)
-            proc_alive = (proc.poll() is None)
-            if active > 0:
+            if proc.poll() is None:
                 continue
-            if proc_alive and (time.time() - start_t < 15.0 or idle < 12.0):
+            if flask_app.config.get("ACTIVE_CLIENTS", 0) > 0:
                 continue
-            if idle < 3.5:
+            if time.time() - flask_app.config.get("LAST_HEARTBEAT", start_t) < 5.0:
                 continue
             break
     finally:
@@ -257,6 +257,22 @@ def main():
         except KeyboardInterrupt:
             srv.shutdown()
         return
+
+    if "--attach-edge" in sys.argv:
+        # Hot-attach backend to an already-running HOT100 Edge app window without losing open tabs
+        flask_app.config["LAST_HEARTBEAT"] = time.time()
+        try:
+            while True:
+                time.sleep(1.0)
+                if flask_app.config.get("SHUTDOWN_REQUESTED"):
+                    break
+                if flask_app.config.get("ACTIVE_CLIENTS", 0) > 0:
+                    continue
+                if time.time() - flask_app.config.get("LAST_HEARTBEAT", 0) < 15.0:
+                    continue
+                break
+        finally:
+            os._exit(0)
 
     launch_native_app_window(url, srv, flask_app)
 
