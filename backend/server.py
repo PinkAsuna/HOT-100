@@ -18,6 +18,7 @@ from backend.db import (
     record_submission,
     save_draft,
     update_settings,
+    update_submission_elapsed,
     upsert_problem,
 )
 from backend.gemini_synth import DEFAULT_STARTER, synthesize_hybrid_problem
@@ -248,6 +249,20 @@ def create_app():
         verdict = request.args.get("verdict")
         limit = min(200, int(request.args.get("limit", 80)))
         return jsonify({"submissions": get_recent_submissions(limit=limit, problem_id=pid, verdict=verdict)})
+
+    @app.route("/api/submissions/<int:sub_id>", methods=["PATCH"])
+    def api_update_submission(sub_id):
+        body = request.get_json(silent=True) or {}
+        if "elapsed_sec" not in body:
+            return jsonify({"error": "缺少 elapsed_sec 参数"}), 400
+        try:
+            elapsed_sec = max(0, int(body.get("elapsed_sec", 0)))
+        except (TypeError, ValueError):
+            return jsonify({"error": "用时格式无效"}), 400
+        updated = update_submission_elapsed(sub_id, elapsed_sec)
+        if not updated:
+            return jsonify({"error": "提交记录不存在"}), 404
+        return jsonify({"ok": True, "submission": updated})
 
     @app.route("/api/flashcards")
     def api_flashcards():

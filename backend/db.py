@@ -22,10 +22,14 @@ DEFAULT_SETTINGS = {
 def get_conn():
     os.makedirs(USER_DATA_DIR, exist_ok=True)
     conn = sqlite3.connect(DB_PATH, timeout=15)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA foreign_keys=ON;")
-    return conn
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA foreign_keys=ON;")
+        return conn
+    except Exception:
+        conn.close()
+        raise
 
 
 def init_db():
@@ -380,6 +384,19 @@ def record_submission(pid: str, code: str, verdict: str, passed: int, total: int
         "submitted_at": now_str,
         "submitted_date": today_str,
     }
+
+
+def update_submission_elapsed(sub_id: int, elapsed_sec: int):
+    sec = max(0, int(elapsed_sec))
+    conn = get_conn()
+    cur = conn.execute("UPDATE submissions SET elapsed_sec=? WHERE id=?", (sec, int(sub_id)))
+    if cur.rowcount == 0:
+        conn.close()
+        return None
+    row = conn.execute("SELECT * FROM submissions WHERE id=?", (int(sub_id),)).fetchone()
+    conn.commit()
+    conn.close()
+    return dict(row) if row else None
 
 
 def rate_flashcard(pid: str, mastery: int):

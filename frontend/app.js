@@ -1194,27 +1194,100 @@
     document.getElementById('modal-root').classList.add('hidden');
   }
 
+  function parseDurationInput(str) {
+    const s = String(str || '').trim();
+    if (!s) return null;
+    if (/^\d+$/.test(s)) return Number(s);
+    const parts = s.split(':').map(x => x.trim());
+    if (parts.some(p => !/^\d+$/.test(p))) return null;
+    if (parts.length === 2) return Number(parts[0]) * 60 + Number(parts[1]);
+    if (parts.length === 3) return Number(parts[0]) * 3600 + Number(parts[1]) * 60 + Number(parts[2]);
+    return null;
+  }
+
   function openSubmissionModal(sub, probMeta) {
-    const title = `📜 提交溯源 · ${probMeta.lc_num ? probMeta.lc_num + '. ' : ''}${escapeHtml(probMeta.title || sub.problem_id)}`;
+    const t = window.I18N.t;
+    const title = `📜 提交溯源 · ${probMeta.lc_num ? probMeta.lc_num + '. ' : ''}${escapeHtml(window.I18N.tTitle(probMeta) || probMeta.title || sub.problem_id)}`;
     const body = `
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px">
         <span class="verdict-pill v-${sub.verdict}">${sub.verdict}</span>
         <span class="pill pill-muted">通过 ${sub.passed_cases}/${sub.total_cases} 组</span>
         <span class="pill pill-muted">最大运行 ${sub.max_time_ms}ms</span>
-        ${sub.elapsed_sec ? `<span class="pill pill-cat">⏱ 用时 ${Views.fmtSec(sub.elapsed_sec)}</span>` : ''}
+        <span id="mod-time-wrap" style="display:inline-flex;align-items:center;gap:6px">
+          <span class="pill pill-cat" id="mod-time-pill">⏱ ${Views.fmtSec(sub.elapsed_sec || 0)}</span>
+          <button class="btn btn-sm btn-ghost" id="mod-time-edit-btn" style="padding:3px 8px;font-size:11.5px">✎ ${t('mod_edit_time')}</button>
+        </span>
+        <span id="mod-time-editor" style="display:none;align-items:center;gap:6px">
+          <input class="input" id="mod-time-input" style="width:116px;padding:4px 8px;font-size:12.5px;font-family:var(--font-mono)" placeholder="${t('mod_time_ph')}" value="${Views.fmtSec(sub.elapsed_sec || 0)}" />
+          <button class="btn btn-sm btn-primary" id="mod-time-save-btn">${t('btn_save')}</button>
+          <button class="btn btn-sm btn-ghost" id="mod-time-cancel-btn">${t('btn_cancel')}</button>
+        </span>
         <span style="margin-left:auto;font-size:12px;color:var(--text-muted)">${sub.submitted_at}</span>
       </div>
       <pre style="margin:0;padding:14px;border-radius:12px;background:var(--bg-editor);border:1px solid var(--border-subtle);overflow-x:auto;font-family:var(--font-mono);font-size:13px;line-height:1.58"><code>${highlightCpp(sub.code || '')}</code></pre>
       ${sub.details && sub.details.compile_error ? `<div class="diff-box" style="margin-top:12px;color:var(--amber)">${escapeHtml(sub.details.compile_error)}</div>` : ''}
     `;
     const foot = `
-      <button class="btn" id="mod-copy-code">📋 复制代码</button>
-      <button class="btn btn-primary" id="mod-retry-code">💻 载入此代码重练</button>
+      <button class="btn" id="mod-copy-code">📋 ${t('mod_copy')}</button>
+      <button class="btn btn-primary" id="mod-retry-code">💻 ${t('mod_retry')}</button>
     `;
     openModal(title, body, foot);
+
+    const timeWrap = document.getElementById('mod-time-wrap');
+    const timeEditor = document.getElementById('mod-time-editor');
+    const timeInput = document.getElementById('mod-time-input');
+    const timePill = document.getElementById('mod-time-pill');
+    const toggleEditor = (show) => {
+      timeWrap.style.display = show ? 'none' : 'inline-flex';
+      timeEditor.style.display = show ? 'inline-flex' : 'none';
+      if (show) {
+        timeInput.value = Views.fmtSec(sub.elapsed_sec || 0);
+        timeInput.focus();
+        timeInput.select();
+      }
+    };
+    const saveTime = async () => {
+      const sec = parseDurationInput(timeInput.value);
+      if (sec === null || sec < 0 || sec > 86400) {
+        toast(t('mod_time_invalid'), 'err');
+        return;
+      }
+      try {
+        await api(`/api/submissions/${sub.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ elapsed_sec: sec }),
+        });
+        sub.elapsed_sec = sec;
+        timePill.textContent = `⏱ ${Views.fmtSec(sec)}`;
+        toggleEditor(false);
+        // Sync open workspace history / calendar lists silently
+        if (S.ws.problem && Array.isArray(S.ws.problem.submissions)) {
+          const hit = S.ws.problem.submissions.find(x => x.id === sub.id);
+          if (hit) hit.elapsed_sec = sec;
+          if (S.activeView === 'workspace' && S.ws.leftTab === 'history') updateWorkspaceLeftPane(false);
+        }
+        if (S.cal && Array.isArray(S.cal.daySubs)) {
+          const hit2 = S.cal.daySubs.find(x => x.id === sub.id);
+          if (hit2) hit2.elapsed_sec = sec;
+          if (S.activeView === 'calendar') renderActiveView();
+        }
+        toast(t('mod_time_saved', { sec: Views.fmtSec(sec) }), 'ok');
+      } catch (e) {
+        toast(e.message, 'err');
+      }
+    };
+
+    document.getElementById('mod-time-edit-btn').onclick = () => toggleEditor(true);
+    document.getElementById('mod-time-cancel-btn').onclick = () => toggleEditor(false);
+    document.getElementById('mod-time-save-btn').onclick = saveTime;
+    timeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); saveTime(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); toggleEditor(false); }
+    });
+
     document.getElementById('mod-copy-code').onclick = () => {
       navigator.clipboard.writeText(sub.code || '');
-      toast('已复制历史提交代码', 'ok');
+      toast(t('toast_copied'), 'ok');
     };
     document.getElementById('mod-retry-code').onclick = () => {
       closeModal();
